@@ -168,6 +168,26 @@ export default function NavBar() {
 											isAuthenticated && isAdmin &&
 											<button
 												className="drop-down-button"
+												onClick={() => handleDropDownButtonClick(() => navigate('/admin/hot-wheels-staging'))}>
+												Hot Wheels Staging
+											</button>
+										}
+									</li>
+									<li>
+										{
+											isAuthenticated && isAdmin &&
+											<button
+												className="drop-down-button"
+												onClick={() => handleDropDownButtonClick(() => navigate('/crawlers'))}>
+												Crawler Tools
+											</button>
+										}
+									</li>
+									<li>
+										{
+											isAuthenticated && isAdmin &&
+											<button
+												className="drop-down-button"
 												onClick={() => handleDropDownButtonClick(() => navigate('/admin/users'))}>
 												User Roles
 											</button>

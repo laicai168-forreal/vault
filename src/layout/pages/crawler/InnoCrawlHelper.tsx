@@ -3,15 +3,9 @@ import { CrawlerParams, runInnoTask } from '../../../api/carDataCrawlerApi';
 import { v4 as uuid } from "uuid";
 import { pollCrawlerLog } from '../../../api/logApi';
 import "./MGTCrawlHelper.scss";
-import { LinearProgress } from '@mui/material';
-import dayjs from "dayjs";
-import { DisplayUrl } from './shared/crawlerTypes';
-
-interface CrawlLog {
-    jobId?: string;
-    ts?: number;
-    message: string;
-}
+import { CrawlLog, DisplayUrl } from './shared/crawlerTypes';
+import CrawlerProgressPanel from './shared/CrawlerProgressPanel';
+import CrawlerLogTable from './shared/CrawlerLogTable';
 
 const InnoCrawlHelper = () => {
     const [productPageUrl, setProductPageUrl] = useState("");
@@ -179,50 +173,18 @@ const InnoCrawlHelper = () => {
                     </button>
                 </div>
 
-                <div className='progress'>
-                    <div className="progress-toggle" onClick={toggleProgress}>{showProgress ? "Close " : "Show "}Progress</div>
-                    <div>
-                        <LinearProgress
-                            variant="determinate"
-                            value={Math.round(urlDisplay.filter(u => u.finished).length * 100 / urlDisplay.length)}
-                        />
-                    </div>
-                    {
-                        showProgress &&
-                        <>
-                            {
-                                urlDisplay.map((u: any) => {
-                                    return (<div className={`${u.finished ? 'finished' : ''}`}>{`${u.url}`}</div>)
-                                })
-                            }
-                        </>
-                    }
-                </div>
+                <CrawlerProgressPanel
+                    items={urlDisplay}
+                    showProgress={showProgress}
+                    onToggle={toggleProgress}
+                />
 
 
                 {error && (
                     <div>{error}</div>
                 )}
 
-                <div style={{ height: 700, width: '100%', overflowY: 'scroll', border: "1px solid #444", borderRadius: "8px", padding: "0 1rem", boxSizing: "border-box" }}>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Time</th>
-                                <th>Message</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {logs.map((l) => (
-                                <tr key={`${l.ts === undefined ? (new Date()).getTime() : l.ts}-${l.message.slice(0, 10)}`}>
-                                    <td className='time-cell'>{dayjs(l.ts).format("YYYY-MM-DD HH:mm:ss")}</td>
-                                    <td>{l.message}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-
-                </div>
+                <CrawlerLogTable logs={logs} />
 
             </form>
         </div>

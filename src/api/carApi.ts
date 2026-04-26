@@ -1,4 +1,5 @@
 import axios, { InternalAxiosRequestConfig } from 'axios';
+import { applyAuthInterceptors } from './applyAuthInterceptors';
 import { apiConfig } from './config';
 import { getBearerAuthHeaders } from './authHeaders';
 
@@ -8,6 +9,8 @@ const adminApi = axios.create({
 		'Content-Type': 'application/json',
 	},
 });
+
+applyAuthInterceptors(adminApi);
 
 interface ApiConfigData {
 
@@ -118,6 +121,53 @@ export type AdminCarFormOptions = {
 	brands: CarFormLookupOption[];
 	makes: CarFormLookupOption[];
 	productLines: CarFormLookupOption[];
+};
+
+export type HotWheelsStagingItem = {
+	id: string;
+	job_id?: string | null;
+	source_url: string;
+	page_title: string;
+	page_type: string;
+	release_year?: number | null;
+	series_name?: string | null;
+	section_name?: string | null;
+	sku: string;
+	title: string;
+	notes?: string | null;
+	raw_html_s3_key?: string | null;
+	raw_row: Record<string, unknown>;
+	parser_version: string;
+	parse_status: "parsed" | "skipped" | "error";
+	review_status: "pending" | "approved" | "rejected" | "imported" | "flagged";
+	review_notes?: string | null;
+	created_at: string;
+	updated_at: string;
+};
+
+export type HotWheelsStagingListResponse = {
+	items: HotWheelsStagingItem[];
+	total: number;
+	limit: number;
+	offset: number;
+};
+
+export type HotWheelsStagingJob = {
+	job_id: string;
+	latest_updated_at: string;
+	first_created_at: string;
+	row_count: number;
+	pending_count: number;
+	approved_count: number;
+	rejected_count: number;
+	flagged_count?: number;
+};
+
+export type HotWheelsStagingJobListResponse = {
+	items: HotWheelsStagingJob[];
+	total: number;
+	limit: number;
+	offset: number;
 };
 
 adminApi.interceptors.request.use((config: InternalAxiosRequestConfig<ApiConfigData>) => {
@@ -276,6 +326,58 @@ export const reviewAdminCarChangeRequest = async (
 	// Admin review can either reject, or approve with a refined final payload.
 	const response = await adminApi.post(`/admin/car-change-requests/${requestId}/review`, payload, {
 		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const fetchAdminHotWheelsStaging = async (params?: {
+	reviewStatus?: string;
+	pageType?: string;
+	keyword?: string;
+	jobId?: string;
+	limit?: number;
+	offset?: number;
+}): Promise<HotWheelsStagingListResponse> => {
+	const response = await adminApi.get('/admin/hot-wheels-staging', {
+		headers: getBearerAuthHeaders(),
+		params,
+	});
+	return response.data;
+};
+
+export const fetchAdminHotWheelsStagingItem = async (itemId: string): Promise<HotWheelsStagingItem> => {
+	const response = await adminApi.get(`/admin/hot-wheels-staging/${itemId}`, {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const reviewAdminHotWheelsStagingItem = async (
+	itemId: string,
+	payload: { reviewStatus: "pending" | "approved" | "rejected" | "flagged"; reviewNotes?: string }
+): Promise<HotWheelsStagingItem> => {
+	const response = await adminApi.post(`/admin/hot-wheels-staging/${itemId}/review`, payload, {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const batchReviewAdminHotWheelsStagingItems = async (
+	payload: { itemIds: string[]; reviewStatus: "pending" | "approved" | "rejected" | "flagged"; reviewNotes?: string; force?: boolean }
+): Promise<HotWheelsStagingItem[]> => {
+	const response = await adminApi.post('/admin/hot-wheels-staging/review', payload, {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const fetchAdminHotWheelsStagingJobs = async (params?: {
+	limit?: number;
+	offset?: number;
+}): Promise<HotWheelsStagingJobListResponse> => {
+	const response = await adminApi.get('/admin/hot-wheels-staging/jobs', {
+		headers: getBearerAuthHeaders(),
+		params,
 	});
 	return response.data;
 };

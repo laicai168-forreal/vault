@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { CollectionEntry, GetUserCollectionByCarParams, GetUserCollectionParams, UserCollectionParams } from '../types/UserCollection';
-import { getBearerAuthHeaders } from './authHeaders';
+import { applyAuthInterceptors } from './applyAuthInterceptors';
 import { apiConfig } from './config';
 
 const api = axios.create({
@@ -10,16 +10,7 @@ const api = axios.create({
     },
 });
 
-api.interceptors.request.use((config) => {
-    const authHeaders = getBearerAuthHeaders();
-
-    if (authHeaders.Authorization) {
-        config.headers = config.headers ?? {};
-        config.headers.Authorization = authHeaders.Authorization;
-    }
-
-    return config;
-});
+applyAuthInterceptors(api);
 
 export const addCollection = async (userCollectionParams: UserCollectionParams) => {
     const response = await api.post('/collections', userCollectionParams);

@@ -3,16 +3,9 @@ import { CrawlerParams, runPopraceTask } from '../../../api/carDataCrawlerApi';
 import { v4 as uuid } from "uuid";
 import { pollCrawlerLog } from '../../../api/logApi';
 import "./MGTCrawlHelper.scss";
-import { DisplayUrl } from './shared/crawlerTypes';
-import dayjs from 'dayjs';
-import { LinearProgress } from '@mui/material';
-import { FaExternalLinkAlt } from "react-icons/fa";
-
-interface CrawlLog {
-    jobId?: string;
-    ts?: number;
-    message: string;
-}
+import { CrawlLog, DisplayUrl } from './shared/crawlerTypes';
+import CrawlerProgressPanel from './shared/CrawlerProgressPanel';
+import CrawlerLogTable from './shared/CrawlerLogTable';
 
 const PopraceCrawlHelper = () => {
     const [productPageUrl, setProductPageUrl] = useState("");
@@ -254,64 +247,13 @@ const PopraceCrawlHelper = () => {
                     <div>{error}</div>
                 )}
 
-                <div className='progress'>
-                    <div className="progress-toggle" onClick={toggleProgress}>{showProgress ? "Close " : "Show "}Progress</div>
-                    <div>
-                        <LinearProgress
-                            variant="determinate"
-                            value={Math.round(urlDisplay.filter(u => u.finished).length * 100 / urlDisplay.length)}
-                        />
-                    </div>
-                    {
-                        showProgress &&
-                        <>
-                            {
-                                urlDisplay.map((u: DisplayUrl) => {
-                                    return (
-                                        <div
-                                            className={
-                                                `
-                                                    ${u.finished ? 'finished ' : ''}
-                                                    ${u.hasError ? 'crawler-url-error ' : ''}
-                                                    ${u.skipped ? 'skipped ' : ''}
-                                                    ${u.notFound ? 'notfound ' : ''}
-                                                `
-                                            }>
-                                            {`${u.url}`}
-                                            <a
-                                                href={u.url}
-                                                target="_blank"
-                                                rel="noopener noreferrer"
-                                            >
-                                                <FaExternalLinkAlt />
-                                            </a>
-                                        </div>
-                                    )
-                                })
-                            }
-                        </>
-                    }
-                </div>
+                <CrawlerProgressPanel
+                    items={urlDisplay}
+                    showProgress={showProgress}
+                    onToggle={toggleProgress}
+                />
 
-                <div style={{ height: 700, width: '100%', overflowY: 'scroll', border: "1px solid #444", borderRadius: "8px", padding: "0 1rem", boxSizing: "border-box" }}>
-                    <table>
-                        <thead>
-                            <tr>
-                                <th>Time</th>
-                                <th>Message</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {logs.map((l) => (
-                                <tr key={`${l.ts === undefined ? (new Date()).getTime() : l.ts}-${l.message.slice(0, 10)}`}>
-                                    <td className='time-cell'>{dayjs(l.ts).format("YYYY-MM-DD HH:mm:ss")}</td>
-                                    <td>{l.message}</td>
-                                </tr>
-                            ))}
-                        </tbody>
-                    </table>
-
-                </div>
+                <CrawlerLogTable logs={logs} />
 
             </form>
         </div>

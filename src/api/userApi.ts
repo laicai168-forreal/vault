@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { applyAuthInterceptors } from './applyAuthInterceptors';
 import { apiConfig } from './config';
 import { getBearerAuthHeaders } from './authHeaders';
 import {
@@ -27,6 +28,8 @@ const api = axios.create({
         'Content-Type': 'application/json',
     },
 });
+
+applyAuthInterceptors(api);
 
 const normalizeUserProfile = (data: any): UserProfile => ({
     id: data?.id,

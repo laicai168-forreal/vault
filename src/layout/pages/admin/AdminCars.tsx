@@ -93,6 +93,9 @@ const AdminCars = () => {
                     </p>
                 </div>
                 <div className="admin-cars-header-actions">
+                    <CButton theme="outline-primary" onClick={() => navigate("/admin/hot-wheels-staging")}>
+                        Hot Wheels Staging
+                    </CButton>
                     <CButton theme="outline-primary" onClick={() => navigate("/admin/users")}>
                         User Roles
                     </CButton>

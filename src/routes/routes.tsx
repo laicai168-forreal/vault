@@ -18,6 +18,7 @@ import Crawlers from "../layout/pages/crawler/Crawlers";
 import TWCrawlHelper from "../layout/pages/crawler/TWCrawlHelper";
 import InnoCrawlHelper from "../layout/pages/crawler/InnoCrawlHelper";
 import PopraceCrawlHelper from "../layout/pages/crawler/PopraceCrawlHelper";
+import HotWheelsCrawlHelper from "../layout/pages/crawler/HotWheelsCrawlHelper";
 import CollectionDetail from "../layout/pages/user/CollectionDetail";
 import UserHome from "../layout/pages/user/UserHome";
 import UserConnections from "../layout/pages/user/UserConnections";
@@ -25,6 +26,9 @@ import AdminCars from "../layout/pages/admin/AdminCars";
 import AdminCarRequests from "../layout/pages/admin/AdminCarRequests";
 import AdminCarRequestReview from "../layout/pages/admin/AdminCarRequestReview";
 import AdminUserRoles from "../layout/pages/admin/AdminUserRoles";
+import AdminHotWheelsStaging from "../layout/pages/admin/AdminHotWheelsStaging";
+import AdminHotWheelsStagingDetail from "../layout/pages/admin/AdminHotWheelsStagingDetail";
+import AdminHotWheelsStagingJob from "../layout/pages/admin/AdminHotWheelsStagingJob";
 import CarChangeRequests from "../layout/pages/user/CarChangeRequests";
 import GeneralError from "../layout/pages/GeneralError";
 
@@ -47,6 +51,9 @@ const router = createBrowserRouter([
       { path: "admin/users", element: <AdminUserRoles /> },
       { path: "admin/car-requests", element: <AdminCarRequests /> },
       { path: "admin/car-requests/review", element: <AdminCarRequestReview /> },
+      { path: "admin/hot-wheels-staging", element: <AdminHotWheelsStaging /> },
+      { path: "admin/hot-wheels-staging/job/:jobId", element: <AdminHotWheelsStagingJob /> },
+      { path: "admin/hot-wheels-staging/:itemId", element: <AdminHotWheelsStagingDetail /> },
       { path: "car_detail", element: <CarDetail /> },
       { path: "brands", element: <Brands /> },
       { path: "settings", element: <Settings /> },
@@ -60,6 +67,7 @@ const router = createBrowserRouter([
       { path: "crawlers/tarmac", element: <TWCrawlHelper /> },
       { path: "crawlers/inno", element: <InnoCrawlHelper /> },
       { path: "crawlers/pop_race", element: <PopraceCrawlHelper /> },
+      { path: "crawlers/hot_wheels", element: <HotWheelsCrawlHelper /> },
       { path: "additional_data", element: <AdditionalDataHelper /> },
     ],
   },
