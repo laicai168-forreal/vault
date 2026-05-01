@@ -9,6 +9,7 @@ import {
     HotWheelsStagingJob,
     HotWheelsStagingItem,
     batchReviewAdminHotWheelsStagingItems,
+    enrichAdminHotWheelsStagingImages,
     fetchAdminHotWheelsStagingJobs,
     fetchAdminHotWheelsStaging,
 } from "../../../api/carApi";
@@ -17,6 +18,18 @@ import CInput from "../../../components/common/CInput";
 import { RootState } from "../../../store/store";
 
 const PAGE_LIMIT = 20;
+
+const formatJobSource = (url?: string) => {
+    if (!url) return "Unknown source";
+
+    try {
+        const parsed = new URL(url);
+        const path = parsed.pathname.replace(/^\/+/, "");
+        return path ? `${parsed.hostname}/${path}` : parsed.hostname;
+    } catch {
+        return url;
+    }
+};
 
 const AdminHotWheelsStaging = () => {
     const navigate = useNavigate();
@@ -27,13 +40,17 @@ const AdminHotWheelsStaging = () => {
     const [total, setTotal] = useState(0);
     const [loading, setLoading] = useState(false);
     const [batchLoading, setBatchLoading] = useState(false);
+    const [enriching, setEnriching] = useState(false);
+    const [activeBatchAction, setActiveBatchAction] = useState<"approved" | "rejected" | "flagged" | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [keywordInput, setKeywordInput] = useState(searchParams.get("keyword") || "");
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
 
     const page = Number(searchParams.get("page") || "1");
     const reviewStatus = searchParams.get("reviewStatus") || "";
     const pageType = searchParams.get("pageType") || "";
+    const carImagesState = searchParams.get("carImagesState") || "";
     const keyword = searchParams.get("keyword") || "";
     const isAdmin = currentUser?.role === "admin";
     const pages = Math.max(Math.ceil(total / PAGE_LIMIT), 1);
@@ -47,10 +64,12 @@ const AdminHotWheelsStaging = () => {
 
         setLoading(true);
         setError(null);
+        setSuccessMessage(null);
 
         fetchAdminHotWheelsStaging({
             reviewStatus: reviewStatus || undefined,
             pageType: pageType || undefined,
+            carImagesState: (carImagesState as "has_images" | "no_images") || undefined,
             keyword: keyword || undefined,
             limit: PAGE_LIMIT,
             offset: (page - 1) * PAGE_LIMIT,
@@ -64,7 +83,7 @@ const AdminHotWheelsStaging = () => {
                 setError(loadError.message || "Failed to load Hot Wheels staging rows.");
             })
             .finally(() => setLoading(false));
-    }, [isAdmin, keyword, page, pageType, reviewStatus]);
+    }, [carImagesState, isAdmin, keyword, page, pageType, reviewStatus]);
 
     useEffect(() => {
         if (!isAdmin) return;
@@ -123,7 +142,9 @@ const AdminHotWheelsStaging = () => {
         if (!targetIds.length) return;
 
         setBatchLoading(true);
+        setActiveBatchAction(nextStatus);
         setError(null);
+        setSuccessMessage(null);
 
         try {
             await batchReviewAdminHotWheelsStagingItems({
@@ -134,6 +155,7 @@ const AdminHotWheelsStaging = () => {
             const response = await fetchAdminHotWheelsStaging({
                 reviewStatus: reviewStatus || undefined,
                 pageType: pageType || undefined,
+                carImagesState: (carImagesState as "has_images" | "no_images") || undefined,
                 keyword: keyword || undefined,
                 limit: PAGE_LIMIT,
                 offset: (page - 1) * PAGE_LIMIT,
@@ -141,11 +163,38 @@ const AdminHotWheelsStaging = () => {
             setItems(response.items || []);
             setTotal(response.total || 0);
             setSelectedIds([]);
+            setSuccessMessage(`${targetIds.length} rows updated to ${nextStatus}.`);
         } catch (reviewError) {
             const message = reviewError instanceof Error ? reviewError.message : "Failed to apply batch review.";
             setError(message);
         } finally {
             setBatchLoading(false);
+            setActiveBatchAction(null);
+        }
+    };
+
+    const handleBatchEnrichImages = async () => {
+        const targetIds = selectedIds;
+        if (!targetIds.length) return;
+
+        setEnriching(true);
+        setError(null);
+        setSuccessMessage(null);
+
+        try {
+            const updatedItems = await enrichAdminHotWheelsStagingImages({
+                itemIds: targetIds,
+                limitPerItem: 5,
+            });
+
+            const updatedMap = new Map(updatedItems.map((item) => [item.id, item]));
+            setItems((prev) => prev.map((item) => updatedMap.get(item.id) || item));
+            setSuccessMessage(`Image enrichment completed for ${updatedItems.length} rows.`);
+        } catch (reviewError) {
+            const message = reviewError instanceof Error ? reviewError.message : "Failed to enrich images.";
+            setError(message);
+        } finally {
+            setEnriching(false);
         }
     };
 
@@ -188,7 +237,7 @@ const AdminHotWheelsStaging = () => {
                             <CButton onClick={() => updateParams({ keyword: keywordInput || null })}>
                                 Search
                             </CButton>
-                            <CButton theme="mono" onClick={() => updateParams({ keyword: null, reviewStatus: null, pageType: null })}>
+                            <CButton theme="mono" onClick={() => updateParams({ keyword: null, reviewStatus: null, pageType: null, carImagesState: null })}>
                                 Clear
                             </CButton>
                         </div>
@@ -217,6 +266,21 @@ const AdminHotWheelsStaging = () => {
                                 </button>
                             ))}
                         </div>
+                        <div className="admin-hot-wheels-filter-group">
+                            {[
+                                ["", "All Car Images"],
+                                ["has_images", "Has Images"],
+                                ["no_images", "No Images"],
+                            ].map(([option, label]) => (
+                                <button
+                                    key={option || "all-car-images"}
+                                    className={carImagesState === option ? "active" : ""}
+                                    onClick={() => updateParams({ carImagesState: option || null })}
+                                >
+                                    {label}
+                                </button>
+                            ))}
+                        </div>
                         <Link to="/cars" className="admin-hot-wheels-link">Back to customer cars page</Link>
                     </div>
 
@@ -226,27 +290,40 @@ const AdminHotWheelsStaging = () => {
                             <span>{selectedIds.length} selected</span>
                             <CButton
                                 theme="mono"
-                                disabled={!selectedIds.length || batchLoading}
+                                loading={enriching}
+                                disabled={!selectedIds.length || batchLoading || enriching}
+                                onClick={handleBatchEnrichImages}
+                            >
+                                {enriching ? "Enriching Images..." : "Enrich Images"}
+                            </CButton>
+                            <CButton
+                                theme="mono"
+                                loading={activeBatchAction === "approved" && batchLoading}
+                                disabled={!selectedIds.length || batchLoading || enriching}
                                 onClick={() => handleBatchReview("approved")}
                             >
                                 Batch Approve
                             </CButton>
                             <CButton
                                 theme="outline-primary"
-                                disabled={!selectedIds.length || batchLoading}
+                                loading={activeBatchAction === "flagged" && batchLoading}
+                                disabled={!selectedIds.length || batchLoading || enriching}
                                 onClick={() => handleBatchReview("flagged")}
                             >
                                 Batch Flag
                             </CButton>
                             <CButton
                                 theme="outline-primary"
-                                disabled={!selectedIds.length || batchLoading}
+                                loading={activeBatchAction === "rejected" && batchLoading}
+                                disabled={!selectedIds.length || batchLoading || enriching}
                                 onClick={() => handleBatchReview("rejected")}
                             >
                                 Batch Reject
                             </CButton>
                         </div>
                     </div>
+
+                    {successMessage && <div className="admin-hot-wheels-alert success">{successMessage}</div>}
 
                     {jobs.length > 0 && (
                         <div className="admin-hot-wheels-jobs">
@@ -259,6 +336,14 @@ const AdminHotWheelsStaging = () => {
                                         onClick={() => navigate(`/admin/hot-wheels-staging/job/${job.job_id}`)}
                                     >
                                         <strong>{job.job_id}</strong>
+                                        <span className="admin-hot-wheels-job-source">
+                                            {formatJobSource(job.source_urls?.[0])}
+                                        </span>
+                                        {job.source_urls && job.source_urls.length > 1 && (
+                                            <span className="admin-hot-wheels-job-source-more">
+                                                +{job.source_urls.length - 1} more sources
+                                            </span>
+                                        )}
                                         <span>{job.row_count} rows</span>
                                         <span>{job.pending_count} pending</span>
                                         <span>{job.flagged_count || 0} flagged</span>
@@ -292,6 +377,7 @@ const AdminHotWheelsStaging = () => {
                                 <span>Title</span>
                                 <span>Page Type</span>
                                 <span>Status</span>
+                                <span>Car Images</span>
                                 <span>Actions</span>
                             </div>
                             {items.map((item) => (
@@ -321,6 +407,13 @@ const AdminHotWheelsStaging = () => {
                                     <span>{item.title}</span>
                                     <span>{item.page_type}</span>
                                     <span className={`status-pill ${item.review_status}`}>{item.review_status}</span>
+                                    <span>
+                                        {item.imported_car_id
+                                            ? item.imported_car_has_images
+                                                ? `${item.imported_car_image_count || 0} images`
+                                                : "No images yet"
+                                            : "No car yet"}
+                                    </span>
                                     <div className="admin-hot-wheels-actions">
                                         {item.job_id && (
                                             <button

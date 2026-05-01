@@ -22,6 +22,7 @@ export type GetCarParams = {
 	bid?: string;
 	keyword?: string;
 	obrd?: string;
+	includeHidden?: boolean;
 }
 
 export type AdminCarPayload = {
@@ -58,6 +59,16 @@ export type CarChangeRequestImageUploadResponse = {
 	uploadUrl: string;
 	objectKey: string;
 	fileUrl: string;
+};
+
+export type AdminCarImageFromUrlResponse = {
+	s3_url: string;
+	original_url: string;
+};
+
+export type AdminCarNeighborsResponse = {
+	previous_id: string | null;
+	next_id: string | null;
 };
 
 // Lightweight quota summary used by the customer editor banner and submit guard.
@@ -126,6 +137,9 @@ export type AdminCarFormOptions = {
 export type HotWheelsStagingItem = {
 	id: string;
 	job_id?: string | null;
+	imported_car_id?: string | null;
+	imported_car_has_images?: boolean;
+	imported_car_image_count?: number;
 	source_url: string;
 	page_title: string;
 	page_type: string;
@@ -145,6 +159,19 @@ export type HotWheelsStagingItem = {
 	updated_at: string;
 };
 
+export type HotWheelsImageCandidate = {
+	candidate_id: string;
+	search_query?: string;
+	rank?: number;
+	status: "pending" | "approved" | "rejected";
+	title?: string | null;
+	image_source_url?: string | null;
+	source_page_url?: string | null;
+	review_file_url?: string | null;
+	content_type?: string | null;
+	size?: number | null;
+};
+
 export type HotWheelsStagingListResponse = {
 	items: HotWheelsStagingItem[];
 	total: number;
@@ -154,6 +181,7 @@ export type HotWheelsStagingListResponse = {
 
 export type HotWheelsStagingJob = {
 	job_id: string;
+	source_urls?: string[];
 	latest_updated_at: string;
 	first_created_at: string;
 	row_count: number;
@@ -168,6 +196,13 @@ export type HotWheelsStagingJobListResponse = {
 	total: number;
 	limit: number;
 	offset: number;
+};
+
+export type BrandSummary = {
+	id: string;
+	name: string;
+	is_visible?: boolean;
+	car_count?: number;
 };
 
 adminApi.interceptors.request.use((config: InternalAxiosRequestConfig<ApiConfigData>) => {
@@ -196,7 +231,7 @@ adminApi.interceptors.request.use((config: InternalAxiosRequestConfig<ApiConfigD
 	return config;
 });
 
-export const fetchCars = async ({ limit, offset, bid, keyword, obrd }: GetCarParams) => {
+export const fetchCars = async ({ limit, offset, bid, keyword, obrd, includeHidden }: GetCarParams) => {
 	const params: GetCarParams = {
 		limit: limit || 20,
 		bid,
@@ -204,6 +239,7 @@ export const fetchCars = async ({ limit, offset, bid, keyword, obrd }: GetCarPar
 	if (offset) params.offset = offset;
 	if (keyword) params.keyword = keyword;
 	if (obrd !== undefined) params.obrd = obrd;
+	if (includeHidden) params.includeHidden = true;
 	const response = await adminApi.get('/cars', {
 		params,
 		headers: getBearerAuthHeaders(),
@@ -211,9 +247,12 @@ export const fetchCars = async ({ limit, offset, bid, keyword, obrd }: GetCarPar
 	return response.data;
 };
 
-export const fetchCarById = async (cid: string) => {
+export const fetchCarById = async (cid: string, options?: { includeHidden?: boolean }) => {
 	const response = await adminApi.get('/cars', {
-		params: { cid },
+		params: {
+			cid,
+			...(options?.includeHidden ? { includeHidden: true } : {}),
+		},
 		headers: getBearerAuthHeaders(),
 	});
 	return response.data;
@@ -227,6 +266,29 @@ export const fetchCarOwners = async (cid: string, params?: { limit?: number; off
 			limit: params?.limit ?? 20,
 			offset: params?.offset ?? 0,
 		},
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const fetchBrands = async (): Promise<BrandSummary[]> => {
+	const response = await adminApi.get('/brands', {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const fetchAdminBrands = async (): Promise<BrandSummary[]> => {
+	const response = await adminApi.get('/admin/brands', {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const updateAdminBrandVisibility = async (brandId: string, isVisible: boolean): Promise<BrandSummary> => {
+	const response = await adminApi.post(`/admin/brands/${brandId}/visibility`, {
+		isVisible,
+	}, {
 		headers: getBearerAuthHeaders(),
 	});
 	return response.data;
@@ -276,6 +338,26 @@ export const createCarChangeRequestImageUpload = async (
 	payload: { fileName: string; contentType: string }
 ): Promise<CarChangeRequestImageUploadResponse> => {
 	const response = await adminApi.post('/car-change-requests/images/upload', payload, {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const createAdminCarImageFromUrl = async (
+	imageUrl: string
+): Promise<AdminCarImageFromUrlResponse> => {
+	const response = await adminApi.post(
+		"/admin/cars/images/from-url",
+		{ imageUrl },
+		{ headers: getBearerAuthHeaders() }
+	);
+	return response.data;
+};
+
+export const fetchAdminCarNeighbors = async (
+	carId: string
+): Promise<AdminCarNeighborsResponse> => {
+	const response = await adminApi.get(`/admin/cars/${carId}/neighbors`, {
 		headers: getBearerAuthHeaders(),
 	});
 	return response.data;
@@ -335,6 +417,7 @@ export const fetchAdminHotWheelsStaging = async (params?: {
 	pageType?: string;
 	keyword?: string;
 	jobId?: string;
+	carImagesState?: "has_images" | "no_images";
 	limit?: number;
 	offset?: number;
 }): Promise<HotWheelsStagingListResponse> => {
@@ -378,6 +461,44 @@ export const fetchAdminHotWheelsStagingJobs = async (params?: {
 	const response = await adminApi.get('/admin/hot-wheels-staging/jobs', {
 		headers: getBearerAuthHeaders(),
 		params,
+	});
+	return response.data;
+};
+
+export const deleteAdminHotWheelsStagingJob = async (jobId: string): Promise<{ jobId: string; deletedCount: number }> => {
+	const response = await adminApi.delete(`/admin/hot-wheels-staging/jobs/${jobId}`, {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const enrichAdminHotWheelsStagingImages = async (payload: {
+	itemIds: string[];
+	limitPerItem?: number;
+	query?: string;
+}): Promise<HotWheelsStagingItem[]> => {
+	const response = await adminApi.post('/admin/hot-wheels-staging/images/enrich', payload, {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const reviewAdminHotWheelsImageCandidate = async (
+	itemId: string,
+	payload: { candidateId: string; action: "approve" | "reject" | "delete" | "pending" }
+): Promise<HotWheelsStagingItem> => {
+	const response = await adminApi.post(`/admin/hot-wheels-staging/${itemId}/images/review`, payload, {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const batchReviewAdminHotWheelsImageCandidates = async (
+	itemId: string,
+	payload: { candidateIds: string[]; action: "approve" | "reject" | "delete" | "pending" }
+): Promise<HotWheelsStagingItem> => {
+	const response = await adminApi.post(`/admin/hot-wheels-staging/${itemId}/images/review/batch`, payload, {
+		headers: getBearerAuthHeaders(),
 	});
 	return response.data;
 };

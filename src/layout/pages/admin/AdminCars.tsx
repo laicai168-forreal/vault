@@ -7,10 +7,12 @@ import { Link, createSearchParams, useNavigate, useSearchParams } from "react-ro
 import { CircularProgress, Pagination } from "@mui/material";
 
 import { fetchCars } from "../../../api/carApi";
+import defaultImage from "../../../assets/images/default_item_image.jpg";
 import CButton from "../../../components/common/CButton";
 import CInput from "../../../components/common/CInput";
 import { RootState } from "../../../store/store";
 import { Car } from "../../../types/Car";
+import { getCarCfnUrlByS3Url } from "../../../utils/carsUtil";
 
 type CarsResponse = {
     items: Car[];
@@ -49,6 +51,7 @@ const AdminCars = () => {
             keyword,
             limit: PAGE_LIMIT,
             offset: (page - 1) * PAGE_LIMIT,
+            includeHidden: true,
         })
             .then((response: CarsResponse) => {
                 setItems(response.items || []);
@@ -142,6 +145,7 @@ const AdminCars = () => {
             {!loading && !error && (
                 <div className="admin-cars-table">
                     <div className="admin-cars-row admin-cars-row-header">
+                        <span>Image</span>
                         <span>Title</span>
                         <span>Brand</span>
                         <span>SKU</span>
@@ -149,6 +153,12 @@ const AdminCars = () => {
                     </div>
                     {items.map((car) => (
                         <div key={car.id} className="admin-cars-row">
+                            <span className="admin-cars-thumb">
+                                <img
+                                    src={getCarCfnUrlByS3Url(car.images?.[0]?.s3_url, 80) || car.images?.[0]?.original_url || defaultImage}
+                                    alt={car.title ? `${car.title} thumbnail` : "Car thumbnail"}
+                                />
+                            </span>
                             <span>{car.title || "Untitled car"}</span>
                             <span>{car.brand || "-"}</span>
                             <span>{car.original_id || car.originalId || "-"}</span>

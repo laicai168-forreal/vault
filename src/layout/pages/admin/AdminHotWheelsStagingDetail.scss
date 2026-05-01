@@ -87,6 +87,55 @@
     justify-content: flex-end;
 }
 
+.admin-hot-wheels-detail-actions-tertiary {
+    margin-top: 0;
+    justify-content: flex-end;
+}
+
+.admin-hot-wheels-detail-actions-tight {
+    margin-top: 0;
+    margin-bottom: 1rem;
+}
+
+.admin-hot-wheels-query-options {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0 0 0.75rem;
+}
+
+.admin-hot-wheels-query-options label {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.92rem;
+}
+
+.admin-hot-wheels-query-preview {
+    display: flex;
+    flex-direction: column;
+    gap: 0.25rem;
+    margin: 0 0 1rem;
+    padding: 0.85rem 0.95rem;
+    border: 1px solid var(--color-primary-soft, #8e8e8e);
+    border-radius: 4px;
+    background: #fafafa;
+}
+
+.admin-hot-wheels-query-preview strong {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #666;
+}
+
+.admin-hot-wheels-query-preview span {
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    color: var(--color-primary);
+}
+
 .admin-hot-wheels-detail-panel pre {
     margin: 0;
     padding: 1rem;
@@ -94,6 +143,111 @@
     background: #f7f7f7;
     font-size: 0.85rem;
     overflow: auto;
+}
+
+.admin-hot-wheels-image-candidates {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 1rem;
+}
+
+.admin-hot-wheels-image-batch-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-wrap: wrap;
+    margin: 0 0 1rem;
+}
+
+.admin-hot-wheels-image-select-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    font-size: 0.92rem;
+}
+
+.admin-hot-wheels-image-summary {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin: 0 0 1rem;
+}
+
+.admin-hot-wheels-image-summary span {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.4rem;
+    padding: 0.35rem 0.6rem;
+    border: 1px solid var(--color-primary-soft, #8e8e8e);
+    border-radius: 999px;
+    background: #fafafa;
+    font-size: 0.88rem;
+}
+
+.admin-hot-wheels-image-summary strong {
+    font-size: 0.72rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #666;
+}
+
+.admin-hot-wheels-image-card {
+    border: 1px solid var(--color-primary-soft, #8e8e8e);
+    border-radius: 4px;
+    padding: 0.9rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.8rem;
+}
+
+.admin-hot-wheels-image-card-check {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-size: 0.88rem;
+}
+
+.admin-hot-wheels-image-frame {
+    height: 260px;
+    border-radius: 4px;
+    overflow: hidden;
+    background: #f5f5f5;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0.5rem;
+    box-sizing: border-box;
+}
+
+.admin-hot-wheels-image-frame img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+}
+
+.admin-hot-wheels-image-placeholder {
+    color: #777;
+    font-size: 0.9rem;
+}
+
+.admin-hot-wheels-image-meta {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+}
+
+.admin-hot-wheels-image-meta > div {
+    display: flex;
+    flex-direction: column;
+    gap: 0.2rem;
+}
+
+.admin-hot-wheels-image-meta strong {
+    font-size: 0.76rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #666;
 }
 
 .admin-hot-wheels-job-rows {
@@ -141,6 +295,10 @@
 
 .admin-hot-wheels-detail-alert.error {
     color: #9f1f1f;
+}
+
+.admin-hot-wheels-detail-alert.success {
+    color: #196019;
 }
 
 @media (max-width: 900px) {

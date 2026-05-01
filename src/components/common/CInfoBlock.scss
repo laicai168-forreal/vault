@@ -1,7 +1,7 @@
 .box {
     border: 1px solid #888;
-    border-radius: 4px;
-    background-color: #ccc;
+    border-radius: 0;
+    background-color: transparent;
     padding: 1rem 0.6rem;
     font-size: 1rem;
     margin: 1rem 0;
@@ -9,7 +9,13 @@
 }
 
 .error {
-    border-color: #df7371;
-    background-color: #ffc8c6;
-    color: #df7371;
+    border-color: var(--color-danger);
+    background-color: transparent;
+    color: var(--color-danger);
+}
+
+.success {
+    border-color: var(--color-success);
+    background-color: transparent;
+    color: var(--color-success);
 }

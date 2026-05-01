@@ -1,15 +1,114 @@
+.brands-page {
+  padding: 1.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.brands-page-header {
+  border: 1px solid var(--color-primary-soft, #8e8e8e);
+  border-radius: 4px;
+  background: #fff;
+  padding: 1rem 1.2rem;
+}
+
+.brands-page-header h1 {
+  margin: 0 0 0.35rem;
+}
+
+.brands-page-header p,
+.brands-page-loading,
+.brands-page-alert {
+  margin: 0;
+  color: #555;
+}
+
+.brands-page-alert {
+  color: #9f1f1f;
+}
+
 .brands-grid {
-  padding: 1rem;
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 1rem;
 }
 
 .brand-card {
-  position: relative;
-  width: 100%;
-  aspect-ratio: 1 / 1;
+  border: 1px solid var(--color-primary-soft, #8e8e8e);
+  border-radius: 4px;
+  background: #fff;
+  display: flex;
+  flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
 }
 
+.brand-card-hidden {
+  opacity: 0.84;
+}
+
+.brand-card-main {
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.brand-card-main:disabled {
+  cursor: default;
+}
+
+.brand-card-logo {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #fafafa 0%, #f2f2f2 100%);
+  border: 1px solid #ececec;
+  border-radius: 4px;
+  overflow: hidden;
+}
+
+.brand-card-logo img {
+  max-width: 80%;
+  max-height: 70%;
+  object-fit: contain;
+}
+
+.brand-card-logo-fallback {
+  color: var(--color-primary);
+  font-size: 1.05rem;
+  font-weight: 600;
+  text-align: center;
+  padding: 0 1rem;
+}
+
+.brand-card-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+.brand-card-content h2 {
+  margin: 0;
+  font-size: 1rem;
+  color: var(--color-primary);
+}
+
+.brand-card-content span {
+  color: #555;
+  font-size: 0.92rem;
+}
+
+.brand-card-status {
+  color: #8a5b00;
+}
+
+.brand-card-admin {
+  padding: 0 1rem 1rem;
+}

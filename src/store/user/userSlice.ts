@@ -136,6 +136,9 @@ const userSlice = createSlice({
         clearUserMessage: (state) => {
             state.saveMessage = null;
         },
+        clearUserError: (state) => {
+            state.error = null;
+        },
     },
     extraReducers: (builder) => {
         handleBootstrapActions(builder);
@@ -144,6 +147,6 @@ const userSlice = createSlice({
     },
 });
 
-export const { clearUserState, clearUserMessage } = userSlice.actions;
+export const { clearUserState, clearUserMessage, clearUserError } = userSlice.actions;
 
 export default userSlice.reducer;

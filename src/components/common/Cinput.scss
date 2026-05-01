@@ -6,8 +6,23 @@
     font-size: 1rem;
     display: block;
     padding-bottom: 8px;
-    font-weight: 600;
+    font-weight: 500;
     color: #161616;
+}
+
+.form-label-wrap {
+    padding-bottom: 8px;
+}
+
+.form-label-tip {
+    margin: -2px 0 0;
+    color: #666;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.form-label-required {
+    color: #a52222;
 }
 
 .form-input {
@@ -31,6 +46,18 @@
         color: #666;
         cursor: not-allowed;
     }
+}
+
+.form-input-error {
+    border-color: #a52222;
+    box-shadow: 0 0 0 1px rgba(165, 34, 34, 0.08);
+}
+
+.form-field-error {
+    margin: 8px 0 0;
+    color: #a52222;
+    font-size: 0.9rem;
+    line-height: 1.4;
 }
 
 .form-textarea {

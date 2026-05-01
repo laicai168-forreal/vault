@@ -72,6 +72,7 @@ export default function NavBar() {
 			<div className="nav-page-options">
 				<Link to="/collection_list" className="nav-option">My Collections</Link>
 				<Link to="/cars" className="nav-option">Cars</Link>
+				<Link to="/brands" className="nav-option">Brands</Link>
 				<Link to="/settings" className="nav-option">Settings</Link>
 
 				{/* <Link to="/login" className="hover:text-blue-400">Login</Link> */}

@@ -4,6 +4,7 @@ import './CButton.scss'
 type CButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
     theme?: 'mono' | 'outline-primary' | 'text-only' | 'icon-only' | 'warn';
     loading?: boolean;
+    size?: 'small' | 'medium' | 'large';
 };
 
 const CButton = ({
@@ -13,6 +14,7 @@ const CButton = ({
     children,
     theme,
     loading,
+    size = 'medium',
     disabled,
     onClick
 }: CButtonProps) => {
@@ -25,7 +27,9 @@ const CButton = ({
                 ${theme === 'outline-primary' ? 'outline-primary' : ''}
                 ${theme === 'text-only' ? 'text-only' : ''}
                 ${theme === 'icon-only' ? 'icon-only' : ''}
-                ${theme === 'warn' ? 'warn' : ''}`
+                ${theme === 'warn' ? 'warn' : ''}
+                ${size === 'small' ? 'size-small' : ''}
+                ${size === 'large' ? 'size-large' : ''}`
             }
             title={title}
             onClick={onClick}

@@ -3,6 +3,8 @@ import './Cinput.scss';
 type CInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & {
     value?: string;
     label?: string;
+    tip?: string;
+    error?: string;
     name?: string;
     type?: React.HTMLInputTypeAttribute | undefined;
     fieldKey?: string | undefined;
@@ -14,6 +16,8 @@ type CInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' 
 const CInput = ({
     value,
     label,
+    tip,
+    error,
     type,
     name,
     fieldKey,
@@ -22,35 +26,47 @@ const CInput = ({
     multiline = false,
     rows = 4,
     disabled,
+    required,
     ...rest
 }: CInputProps) => {
     return (
         <div className="form-row">
-            <label className="form-label">{label}</label>
+            {label ? (
+                <div className="form-label-wrap">
+                    <label className="form-label">
+                        {label}
+                        {required ? <span className="form-label-required"> *</span> : null}
+                    </label>
+                    {tip ? <p className="form-label-tip">{tip}</p> : null}
+                </div>
+            ) : null}
             {
                 multiline ? (
                     <textarea
-                        className='form-input form-textarea'
+                        className={`form-input form-textarea ${error ? 'form-input-error' : ''}`}
                         name={name}
                         value={value}
                         rows={rows}
                         placeholder={placeholder}
                         disabled={disabled}
+                        required={required}
                         onChange={e => onChange(fieldKey ? { [fieldKey]: e.target.value } : e.target.value)}
                     />
                 ) : (
                     <input
-                        className='form-input'
+                        className={`form-input ${error ? 'form-input-error' : ''}`}
                         type={type}
                         name={name}
                         value={value}
                         placeholder={placeholder}
                         disabled={disabled}
+                        required={required}
                         onChange={e => onChange(fieldKey ? { [fieldKey]: e.target.value } : e.target.value)}
                         {...rest}
                     />
                 )
             }
+            {error ? <p className="form-field-error">{error}</p> : null}
         </div>
     )
 }

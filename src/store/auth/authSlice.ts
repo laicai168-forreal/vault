@@ -120,7 +120,10 @@ export const signUp = createAsyncThunk(
             const res = await signUpService(signUpData);
             return res;
         } catch (error: any) {
-            return rejectWithValue(error.message);
+            return rejectWithValue({
+                message: error.message || 'Sign up failed',
+                name: error.name || null,
+            });
         }
     }
 );
@@ -196,6 +199,11 @@ const showLoginModalAction = (state: AuthState) => {
 
 const hideLoginModalAction = (state: AuthState) => {
     state.showLoginModal = false;
+}
+
+const clearAuthErrorAction = (state: AuthState) => {
+    state.error = null;
+    state.needConfirmation = false;
 }
 
 const refreshTokenAction = (builder: ActionReducerMapBuilder<AuthState>) => {
@@ -278,7 +286,7 @@ const signUpAction = (builder: ActionReducerMapBuilder<AuthState>) => {
         )
         .addCase(signUp.rejected, (state, action) => {
             state.loading = false;
-            state.error = action.payload as string;
+            state.error = (action.payload as any)?.message || 'Sign up failed';
         });
 }
 
@@ -368,6 +376,7 @@ const authSlice = createSlice({
         checkLocalAuth: checkLocalAuthAction,
         showLoginModal: showLoginModalAction,
         hideLoginModal: hideLoginModalAction,
+        clearAuthError: clearAuthErrorAction,
     },
     extraReducers: (builder) => {
         signInAction(builder);
@@ -388,4 +397,5 @@ export const {
     checkLocalAuth,
     showLoginModal,
     hideLoginModal,
+    clearAuthError,
 } = authSlice.actions;

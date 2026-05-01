@@ -137,7 +137,11 @@ export const signUpService = ({
             [],
             (err, data) => {
                 if (err) {
-                    reject(new Error(err.message || 'Sign up failed'));
+                    const cognitoError = err as Error & { code?: string; __type?: string };
+                    reject({
+                        message: cognitoError.message || 'Sign up failed',
+                        name: cognitoError.name || cognitoError.code || cognitoError.__type,
+                    });
                 } else {
                     resolve(data);
                 }

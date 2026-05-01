@@ -10,6 +10,7 @@ import { CrawlLog, DisplayUrl } from './shared/crawlerTypes';
 
 const HotWheelsCrawlHelper = () => {
     const [pageUrlsInput, setPageUrlsInput] = useState("");
+    const [overrideExisting, setOverrideExisting] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [logs, setLogs] = useState<CrawlLog[]>([]);
@@ -108,6 +109,7 @@ const HotWheelsCrawlHelper = () => {
             const body: CrawlerParams = {
                 job_id: jobId,
                 page_urls: pageUrls,
+                override: overrideExisting,
             };
 
             runHotWheelsTask(body).catch((err) => console.log(err));
@@ -161,6 +163,15 @@ const HotWheelsCrawlHelper = () => {
                         Reset
                     </button>
                 </div>
+
+                <label className="crawler-checkbox-row">
+                    <input
+                        type="checkbox"
+                        checked={overrideExisting}
+                        onChange={(e) => setOverrideExisting(e.target.checked)}
+                    />
+                    <span>Override existing staged casting pages and crawl them again</span>
+                </label>
 
                 {error && (
                     <div>{error}</div>

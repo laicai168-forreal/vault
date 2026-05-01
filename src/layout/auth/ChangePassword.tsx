@@ -3,9 +3,11 @@ import { useNavigate, useSearchParams } from 'react-router';
 import CButton from '../../components/common/CButton';
 import CInput from '../../components/common/CInput';
 import useAppDispatch from '../../hooks/useAppDispatch';
+import CLink from '../../components/common/CLink';
 
 import '../../styles/CreateAccount.scss';
-import { confirmEmail, sendConfirmEmail } from '../../store/auth/authSlice';
+import { clearAuthError, confirmEmail, sendConfirmEmail } from '../../store/auth/authSlice';
+import { clearUserError } from '../../store/user/userSlice';
 
 const ChangePassword = () => {
     const defaultConfirmationData = {
@@ -20,6 +22,11 @@ const ChangePassword = () => {
     const dispatch = useAppDispatch();
     const navigate = useNavigate();
     const [searchParams] = useSearchParams();
+
+    useEffect(() => {
+        dispatch(clearAuthError());
+        dispatch(clearUserError());
+    }, [dispatch]);
 
     useEffect(() => {
         const confirmEmaiFromParams = searchParams.get('confirm_email');
@@ -55,9 +62,11 @@ const ChangePassword = () => {
                     fieldKey='code'
                     onChange={updateConfirmationData}
                 />
-                <CButton type="button" onClick={handleResend}>Resend Code</CButton>
-                <CButton type='submit'>Verify</CButton>
-                <a href='/login'>Login</a>
+                <div className='auth-action-row'>
+                    <CButton type="button" onClick={handleResend} size='medium' className='auth-form-button'>Resend Code</CButton>
+                    <CButton type='submit' size='medium' className='auth-form-button'>Verify</CButton>
+                    <CLink href='/login' className='auth-secondary-link'>Login</CLink>
+                </div>
             </form>
             <div>
                 <h3>Debug</h3>

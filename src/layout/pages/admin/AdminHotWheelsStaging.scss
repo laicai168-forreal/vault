@@ -44,6 +44,35 @@
     border-radius: 4px;
     padding: 0.8rem;
     cursor: pointer;
+    width: 100%;
+    max-width: 100%;
+    box-sizing: border-box;
+    min-width: 0;
+    overflow: hidden;
+    text-align: left;
+}
+
+.admin-hot-wheels-job-card > * {
+    min-width: 0;
+}
+
+.admin-hot-wheels-job-source,
+.admin-hot-wheels-job-source-more {
+    display: block;
+    width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    word-break: break-word;
+    line-height: 1.35;
+}
+
+.admin-hot-wheels-job-source {
+    color: #555;
+}
+
+.admin-hot-wheels-job-source-more {
+    color: #777;
+    font-size: 0.88rem;
 }
 
 .admin-hot-wheels-header {
@@ -139,13 +168,17 @@
     color: #9f1f1f;
 }
 
+.admin-hot-wheels-alert.success {
+    color: #196019;
+}
+
 .admin-hot-wheels-table {
     overflow: hidden;
 }
 
 .admin-hot-wheels-row {
     display: grid;
-    grid-template-columns: 3rem 1fr 2.4fr 1.2fr 1fr 1.1fr;
+    grid-template-columns: 3rem 1fr 2.2fr 1.1fr 1fr 1.1fr 1.1fr;
     gap: 1rem;
     padding: 0.95rem 1.2rem;
     align-items: center;

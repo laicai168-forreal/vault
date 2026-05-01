@@ -15,6 +15,7 @@ export interface Car {
     summary: string,
     last_crawled: string,
     description_ai?: string,
+    additional_info?: unknown,
     make?: string,
     make_id?: string,
     make_ai?: string,

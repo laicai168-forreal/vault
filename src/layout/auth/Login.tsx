@@ -8,8 +8,8 @@ import useAppDispatch from '../../hooks/useAppDispatch';
 import { RootState } from '../../store/store';
 import '../../styles/Login.scss';
 import CLink from '../../components/common/CLink';
-import { sendConfirmEmail, signIn } from '../../store/auth/authSlice';
-import { bootstrapCurrentUser } from '../../store/user/userSlice';
+import { clearAuthError, sendConfirmEmail, signIn } from '../../store/auth/authSlice';
+import { clearUserError, bootstrapCurrentUser } from '../../store/user/userSlice';
 
 interface formData {
 	name?: string;
@@ -30,6 +30,11 @@ export default function Login() {
 	const [searchParams] = useSearchParams();
 	const { error, needConfirmation, loading } = useSelector((state: RootState) => state.auth);
 	const { error: profileError } = useSelector((state: RootState) => state.user);
+
+	useEffect(() => {
+		dispatch(clearAuthError());
+		dispatch(clearUserError());
+	}, [dispatch]);
 
 	useEffect(() => {
 		const username = searchParams.get('username');
@@ -94,7 +99,7 @@ export default function Login() {
 				/>
 				{needConfirmation &&
 					<div>
-						<CButton onClick={handleConfirmEmail}>Confirm This Email</CButton>
+						<CButton onClick={handleConfirmEmail} size='medium' className='auth-form-button'>Confirm This Email</CButton>
 
 					</div>}
 				<CInput
@@ -105,10 +110,11 @@ export default function Login() {
 					fieldKey='password'
 					onChange={updateSignInData}
 				/>
-				<CButton type='submit' loading={loading}>Sign In</CButton>
-
-				<CLink href='/register' >Create an account</CLink>
-				<CLink href='/forget_password' >Forget Password</CLink>
+				<div className='auth-action-row'>
+					<CButton type='submit' loading={loading} size='medium' className='auth-form-button'>Sign In</CButton>
+					<CLink href='/register' className='auth-secondary-link'>Create an account</CLink>
+					<CLink href='/forget_password' className='auth-secondary-link'>Forget Password</CLink>
+				</div>
 			</form>
 		</div>
 	);

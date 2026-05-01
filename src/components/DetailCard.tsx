@@ -1,7 +1,7 @@
 import CButton from "./common/CButton";
 import "./DetailCard.scss";
 import DetailImageViewer from "./DetailImageViewer";
-import { FaRegStar, FaStar } from "react-icons/fa";
+import { FaArrowRight, FaRegStar, FaStar } from "react-icons/fa";
 import { FaStore } from "react-icons/fa6";
 import { BsBox2, BsBox2HeartFill } from "react-icons/bs";
 import { CollectionEntry } from "../types/UserCollection";
@@ -23,6 +23,7 @@ type DetailCardProps = {
     product_line?: string;
     release_date_approximate?: string;
     release_date_ai?: string;
+    source_url?: string;
     loadingAdd?: boolean;
     loadingLike?: boolean;
     onCorrectInfo?: () => void;
@@ -45,6 +46,7 @@ const DetailCard = ({
     product_line,
     release_date_approximate,
     release_date_ai,
+    source_url,
     loadingAdd,
     loadingLike,
     onCorrectInfo,
@@ -56,7 +58,6 @@ const DetailCard = ({
     const brandLabel = BRAND_NAME[brandKey || ""] || brand || "-";
     const brandLogo = BRAND_LOGO[brandKey || ""];
     const productLineLabel = PRODUCT_LINE[product_line || ""] || product_line || "";
-
     return (
         <div className="detail-card-container">
             <div className="detail-car-image-section">
@@ -106,6 +107,22 @@ const DetailCard = ({
                         </table>
                     </div>
                 </div>
+                {source_url && (
+                    <div className="detail-car-source-reference">
+                        <span className="detail-car-source-label">Source reference</span>
+                        <a
+                            className="detail-car-source-link"
+                            href={source_url}
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            {source_url}
+                        </a>
+                        <p className="detail-car-source-note">
+                            For much more detail about this car, please check the original website in the reference. If you believe any referenced content infringes your legal rights, please contact us as soon as possible and we will review and remove it when appropriate.
+                        </p>
+                    </div>
+                )}
                 <div className="detail-car-action-section">
                     <div className="detail-car-add-like-section">
                         <CButton
@@ -140,7 +157,8 @@ const DetailCard = ({
                             onClick={onCorrectInfo}
                             title="Suggest a correction for this car"
                         >
-                            Correct Info
+                            <span>Correct Info</span>
+                            <FaArrowRight className="detail-car-correct-info-icon" aria-hidden="true" />
                         </CButton>
                     </div>
                 </div>

@@ -8,12 +8,15 @@ import { CircularProgress } from "@mui/material";
 
 import {
     AdminCarFormOptions,
+    AdminCarNeighborsResponse,
     CarChangeRequestDetail,
+    createAdminCarImageFromUrl,
     createCarChangeRequestImageUpload,
     createAdminCar,
     deleteAdminCar,
     duplicateAdminCar,
     fetchAdminCarFormOptions,
+    fetchAdminCarNeighbors,
     fetchCarById,
     fetchCarChangeRequestSummary,
     fetchMyCarChangeRequestDetail,
@@ -74,6 +77,20 @@ const emptyForm: CarEditorForm = {
     limited_pieces: "",
 };
 
+const buildAdminImageSearchQuery = (form: CarEditorForm) =>
+    [
+        form.release_date_approximate ? form.release_date_approximate.slice(0, 4) : "",
+        form.brand,
+        form.make,
+        form.title,
+        form.original_id && !form.original_id.startsWith("TEMP-") ? form.original_id : "",
+        form.product_line,
+        form.scale,
+    ]
+        .map((part) => String(part || "").trim())
+        .filter(Boolean)
+        .join(" ");
+
 function normalizeCarToForm(car?: Partial<Car> | null): CarEditorForm {
     if (!car) return emptyForm;
 
@@ -116,6 +133,13 @@ const CarEditor = () => {
     const [requestDetail, setRequestDetail] = useState<CarChangeRequestDetail | null>(null);
     const [existingImages, setExistingImages] = useState<ImageObj[]>([]);
     const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
+    const [neighbors, setNeighbors] = useState<AdminCarNeighborsResponse>({ previous_id: null, next_id: null });
+    const [neighborsLoading, setNeighborsLoading] = useState(false);
+    const [neighborsError, setNeighborsError] = useState<string | null>(null);
+    const [adminImageUrl, setAdminImageUrl] = useState("");
+    const [adminImageUrlLoading, setAdminImageUrlLoading] = useState(false);
+    const [adminImageUrlError, setAdminImageUrlError] = useState<string | null>(null);
+    const [copySuccess, setCopySuccess] = useState<string | null>(null);
     const isAdmin = currentUser?.role === "admin";
 
     const requestedActor = (searchParams.get("actor") === "admin" ? "admin" : "customer") as EditorActor;
@@ -191,6 +215,9 @@ const CarEditor = () => {
             setRequestDetail(null);
             setForm(emptyForm);
             setExistingImages([]);
+            setNeighbors({ previous_id: null, next_id: null });
+            setNeighborsLoading(false);
+            setNeighborsError(null);
             setLoadError(null);
             return;
         }
@@ -198,7 +225,7 @@ const CarEditor = () => {
         setLoading(true);
         setLoadError(null);
 
-        fetchCarById(cid)
+        fetchCarById(cid, { includeHidden: actor === "admin" })
             .then((car) => {
                 if (!isMounted) return;
                 setRequestDetail(null);
@@ -222,6 +249,38 @@ const CarEditor = () => {
             isMounted = false;
         };
     }, [actor, cid, intent, requestId]);
+
+    useEffect(() => {
+        let isMounted = true;
+
+        if (actor !== "admin" || intent !== "edit" || !cid) {
+            setNeighbors({ previous_id: null, next_id: null });
+            setNeighborsLoading(false);
+            setNeighborsError(null);
+            return;
+        }
+
+        setNeighborsLoading(true);
+        setNeighborsError(null);
+
+        fetchAdminCarNeighbors(cid)
+            .then((response) => {
+                if (!isMounted) return;
+                setNeighbors(response);
+            })
+            .catch(() => {
+                if (!isMounted) return;
+                setNeighbors({ previous_id: null, next_id: null });
+                setNeighborsError("Previous/Next navigation is unavailable until the latest backend change is deployed.");
+            })
+            .finally(() => {
+                if (isMounted) setNeighborsLoading(false);
+            });
+
+        return () => {
+            isMounted = false;
+        };
+    }, [actor, cid, intent]);
 
     useEffect(() => {
         let isMounted = true;
@@ -322,6 +381,47 @@ const CarEditor = () => {
         setExistingImages((prev) => prev.filter((_, currentIndex) => currentIndex !== index));
     };
 
+    const handleAddImageByUrl = async () => {
+        const normalizedUrl = adminImageUrl.trim();
+        if (!normalizedUrl) return;
+
+        setAdminImageUrlLoading(true);
+        setAdminImageUrlError(null);
+
+        try {
+            const createdImage = await createAdminCarImageFromUrl(normalizedUrl);
+            setExistingImages((prev) => {
+                const alreadyExists = prev.some(
+                    (image) =>
+                        image.s3_url === createdImage.s3_url ||
+                        image.original_url === createdImage.original_url
+                );
+                if (alreadyExists) return prev;
+                return [...prev, createdImage];
+            });
+            setAdminImageUrl("");
+        } catch (error: any) {
+            setAdminImageUrlError(
+                error?.response?.data?.detail || error?.message || "Unable to add image from URL."
+            );
+        } finally {
+            setAdminImageUrlLoading(false);
+        }
+    };
+
+    const handleCopySearchQuery = async () => {
+        if (!adminImageSearchQuery) return;
+
+        try {
+            await navigator.clipboard.writeText(adminImageSearchQuery);
+            setCopySuccess("Search query copied.");
+            window.setTimeout(() => setCopySuccess(null), 1800);
+        } catch {
+            setCopySuccess("Copy failed. Please copy it manually.");
+            window.setTimeout(() => setCopySuccess(null), 2400);
+        }
+    };
+
     const handleLookupInputChange = (field: "brand" | "make" | "product_line", value: string) => {
         setForm((prev) => {
             const next: CarEditorForm = { ...prev, [field]: value };
@@ -396,6 +496,19 @@ const CarEditor = () => {
         };
     };
 
+    const adminImageSearchQuery = useMemo(() => buildAdminImageSearchQuery(form), [form]);
+    const adminJsonPreview = JSON.stringify(
+        {
+            loaded_car: sourceCar,
+            current_form: form,
+            current_images: existingImages,
+            draft_payload: buildAdminPayload(),
+            additional_info: sourceCar?.additional_info ?? null,
+        },
+        null,
+        2
+    );
+
     const uploadCustomerImages = async () => {
         if (selectedFiles.length === 0) return [];
 
@@ -425,6 +538,30 @@ const CarEditor = () => {
         );
     };
 
+    const handleAdminSave = async () => {
+        const payload = buildAdminPayload();
+
+        if (intent === "create") {
+            const response = await createAdminCar(payload);
+            setSubmitSuccess("Car entry created.");
+            return response;
+        }
+
+        if (intent === "duplicate" && cid) {
+            const response = await duplicateAdminCar(cid, payload);
+            setSubmitSuccess("Car entry duplicated.");
+            return response;
+        }
+
+        if (cid) {
+            const response = await updateAdminCar(cid, payload);
+            setSubmitSuccess("Car entry updated.");
+            return response;
+        }
+
+        return null;
+    };
+
     const handleSubmit = async () => {
         setSaving(true);
         setSubmitError(null);
@@ -432,22 +569,10 @@ const CarEditor = () => {
 
         try {
             if (actor === "admin") {
-                const payload = buildAdminPayload();
-                let response;
-
-                if (intent === "create") {
-                    response = await createAdminCar(payload);
-                    setSubmitSuccess("Car entry created.");
-                } else if (intent === "duplicate" && cid) {
-                    response = await duplicateAdminCar(cid, payload);
-                    setSubmitSuccess("Car entry duplicated.");
-                } else if (cid) {
-                    response = await updateAdminCar(cid, payload);
-                    setSubmitSuccess("Car entry updated.");
-                }
+                const response = await handleAdminSave();
 
                 if (response?.id) {
-                    navigate(`/cars/edit?actor=admin&intent=edit&cid=${response.id}`);
+                    navigate(`/cars/edit?actor=admin&intent=edit&cid=${response.id}`, { replace: true });
                 }
             } else {
                 const uploadedImages = await uploadCustomerImages();
@@ -470,6 +595,23 @@ const CarEditor = () => {
                     return;
                 }
             }
+        } catch (error: any) {
+            setSubmitError(error?.response?.data?.detail || error?.message || "Unable to submit.");
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleSaveAndNavigate = async (targetCarId: string | null) => {
+        if (!targetCarId || actor !== "admin") return;
+
+        setSaving(true);
+        setSubmitError(null);
+        setSubmitSuccess(null);
+
+        try {
+            await handleAdminSave();
+            navigate(`/cars/edit?actor=admin&intent=edit&cid=${targetCarId}`, { replace: true });
         } catch (error: any) {
             setSubmitError(error?.response?.data?.detail || error?.message || "Unable to submit.");
         } finally {
@@ -506,7 +648,7 @@ const CarEditor = () => {
             setSubmitSuccess("Car entry duplicated.");
 
             if (response?.id) {
-                navigate(`/cars/edit?actor=admin&intent=edit&cid=${response.id}`);
+                navigate(`/cars/edit?actor=admin&intent=edit&cid=${response.id}`, { replace: true });
             }
         } catch (error: any) {
             setSubmitError(error?.response?.data?.detail || error?.message || "Unable to duplicate.");
@@ -632,6 +774,27 @@ const CarEditor = () => {
                                             </div>
                                         ))}
                                     </div>
+                                </div>
+                            )}
+                            {actor === "admin" && (
+                                <div className="car-editor-query-panel">
+                                    <div className="car-editor-query-panel-copy">
+                                        <div>
+                                            <strong>Image Search Query</strong>
+                                            <p>Use this query for manual Google image search when you want to add photos yourself.</p>
+                                        </div>
+                                        <CButton
+                                            theme="mono"
+                                            onClick={handleCopySearchQuery}
+                                            disabled={!adminImageSearchQuery}
+                                        >
+                                            Copy Query
+                                        </CButton>
+                                    </div>
+                                    <div className="car-editor-query-value">
+                                        {adminImageSearchQuery || "Fill in more car details to generate a search query."}
+                                    </div>
+                                    {copySuccess && <div className="car-editor-query-feedback">{copySuccess}</div>}
                                 </div>
                             )}
                             <div className="car-editor-form-grid">
@@ -796,6 +959,32 @@ const CarEditor = () => {
                                             : "Customer uploads are stored and sent with the review request."}
                                 </p>
                             </div>
+                            {actor === "admin" && (
+                                <div className="car-editor-url-import">
+                                    <label className="form-label">Add reference image by URL</label>
+                                    <div className="car-editor-url-import-field">
+                                        <CInput
+                                            value={adminImageUrl}
+                                            onChange={(value) => setAdminImageUrl(typeof value === "string" ? value : "")}
+                                            placeholder="https://example.com/image.webp"
+                                        />
+                                    </div>
+                                    <div className="car-editor-url-import-actions">
+                                        <CButton
+                                            theme="mono"
+                                            onClick={handleAddImageByUrl}
+                                            loading={adminImageUrlLoading}
+                                            disabled={!adminImageUrl.trim() || adminImageUrlLoading}
+                                        >
+                                            Add URL Image
+                                        </CButton>
+                                    </div>
+                                    <p className="car-editor-url-import-hint">
+                                        The backend will download this image into the canonical car-image bucket, then add it to this car draft.
+                                    </p>
+                                    {adminImageUrlError && <div className="car-editor-inline-error">{adminImageUrlError}</div>}
+                                </div>
+                            )}
                         </section>
                     </div>
 
@@ -806,6 +995,12 @@ const CarEditor = () => {
                                 : requestId
                                     ? `Customer request status: ${requestDetail?.request.status || "pending"}.`
                                     : "Customer submissions now create pending change requests for review."}
+                            {actor === "admin" && intent === "edit" && neighborsLoading && (
+                                <div className="car-editor-footer-note">Loading previous/next navigation...</div>
+                            )}
+                            {actor === "admin" && intent === "edit" && neighborsError && (
+                                <div className="car-editor-footer-note error">{neighborsError}</div>
+                            )}
                         </div>
                         <div className="car-editor-footer-actions">
                             {actor === "admin" && cid && intent !== "duplicate" && (
@@ -822,11 +1017,41 @@ const CarEditor = () => {
                                     Duplicate
                                 </CButton>
                             )}
+                            {actor === "admin" && intent === "edit" && (
+                                <CButton
+                                    theme="mono"
+                                    onClick={() => handleSaveAndNavigate(neighbors.previous_id)}
+                                    disabled={saving || neighborsLoading || !neighbors.previous_id}
+                                >
+                                    Previous
+                                </CButton>
+                            )}
+                            {actor === "admin" && intent === "edit" && (
+                                <CButton
+                                    theme="mono"
+                                    onClick={() => handleSaveAndNavigate(neighbors.next_id)}
+                                    disabled={saving || neighborsLoading || !neighbors.next_id}
+                                >
+                                    Next
+                                </CButton>
+                            )}
                             <CButton onClick={handleSubmit} disabled={isSubmitDisabled} loading={saving}>
                                 {primaryButtonLabel}
                             </CButton>
                         </div>
                     </div>
+
+                    {actor === "admin" && (
+                        <section className="car-editor-section car-editor-json-section">
+                            <div className="car-editor-json-header">
+                                <div>
+                                    <h2>Car JSON</h2>
+                                    <p>Raw editor context, including the loaded car record and its <code>additional_info</code>.</p>
+                                </div>
+                            </div>
+                            <pre className="car-editor-json-preview">{adminJsonPreview}</pre>
+                        </section>
+                    )}
                 </>
             )}
         </CContainer>

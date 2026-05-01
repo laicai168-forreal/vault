@@ -231,6 +231,46 @@
         gap: 0.75rem 1rem;
     }
 
+    .car-editor-query-panel {
+        margin-bottom: 1rem;
+        padding: 1rem;
+        border: 1px solid #d6d6d6;
+        border-radius: 4px;
+        background: #fafafa;
+    }
+
+    .car-editor-query-panel-copy {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        align-items: flex-start;
+        margin-bottom: 0.75rem;
+
+        p {
+            margin: 0.35rem 0 0;
+            color: #666;
+            line-height: 1.45;
+        }
+    }
+
+    .car-editor-query-value {
+        padding: 0.9rem 1rem;
+        border-radius: 4px;
+        background: #fff;
+        border: 1px solid #dedede;
+        color: var(--color-primary);
+        font-family: "SFMono-Regular", Consolas, "Liberation Mono", Menlo, monospace;
+        font-size: 0.95rem;
+        line-height: 1.5;
+        overflow-wrap: anywhere;
+    }
+
+    .car-editor-query-feedback {
+        margin-top: 0.65rem;
+        color: #24663a;
+        font-size: 0.92rem;
+    }
+
     .car-editor-field-hint {
         margin: -0.6rem 0 0;
         color: #666;
@@ -267,6 +307,34 @@
         }
     }
 
+    .car-editor-url-import {
+        margin-top: 1rem;
+        padding-top: 1rem;
+        border-top: 1px solid #e4e4e4;
+    }
+
+    .car-editor-url-import-field {
+        min-width: 0;
+    }
+
+    .car-editor-url-import-actions {
+        margin-top: 0.75rem;
+        display: flex;
+        justify-content: flex-start;
+    }
+
+    .car-editor-url-import-hint {
+        margin: 0.55rem 0 0;
+        color: #666;
+        line-height: 1.45;
+    }
+
+    .car-editor-inline-error {
+        margin-top: 0.55rem;
+        color: #a12a2a;
+        line-height: 1.45;
+    }
+
     .car-editor-limit-note {
         margin-bottom: 1rem;
         padding: 0.9rem 1rem;
@@ -287,16 +355,62 @@
         line-height: 1.5;
     }
 
+    .car-editor-footer-note {
+        margin-top: 0.45rem;
+        color: #666;
+        font-size: 0.92rem;
+
+        &.error {
+            color: #9d2222;
+        }
+    }
+
     .car-editor-footer-actions {
         display: flex;
         gap: 0.75rem;
         flex-wrap: wrap;
     }
 
+    .car-editor-json-section {
+        margin-top: 1rem;
+    }
+
+    .car-editor-json-header {
+        margin-bottom: 0.85rem;
+
+        h2 {
+            margin-bottom: 0.35rem;
+        }
+
+        p {
+            margin: 0;
+            color: #666;
+            line-height: 1.45;
+        }
+    }
+
+    .car-editor-json-preview {
+        margin: 0;
+        padding: 1rem;
+        border-radius: 4px;
+        background: #fbfbfb;
+        border: 1px solid #dfdfdf;
+        color: #3e3e3e;
+        font-size: 0.84rem;
+        line-height: 1.55;
+        overflow: auto;
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
     @media (max-width: 900px) {
         .car-editor-header,
         .car-editor-source-card,
         .car-editor-footer {
+            flex-direction: column;
+        }
+
+        .car-editor-query-panel-copy {
             flex-direction: column;
         }
 

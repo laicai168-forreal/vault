@@ -8,9 +8,10 @@ import useAppDispatch from '../../hooks/useAppDispatch';
 import '../../styles/CreateAccount.scss';
 import { usePersistentCountdown } from '../../hooks/usePersistentCountdown';
 import CLink from '../../components/common/CLink';
-import { confirmEmail, sendConfirmEmail } from '../../store/auth/authSlice';
+import { clearAuthError, confirmEmail, sendConfirmEmail } from '../../store/auth/authSlice';
 import { useSelector } from 'react-redux';
 import { RootState } from '../../store/store';
+import { clearUserError } from '../../store/user/userSlice';
 
 const ConfirmRegitstration = () => {
     const defaultConfirmationData = {
@@ -33,6 +34,11 @@ const ConfirmRegitstration = () => {
             duration: 60,
         }
     );
+
+    useEffect(() => {
+        dispatch(clearAuthError());
+        dispatch(clearUserError());
+    }, [dispatch]);
 
     useEffect(() => {
         const usernameFromParams = searchParams.get('username') || searchParams.get('confirm_email');
@@ -87,11 +93,13 @@ const ConfirmRegitstration = () => {
                     fieldKey='code'
                     onChange={updateConfirmationData}
                 />
-                <CButton type="button" onClick={handleResend} disabled={sendCountdown.isActive || loading}>
-                    Resend Code{sendCountdown.isActive && ` (${sendCountdown.secondsLeft}s)`}
-                </CButton>
-                <CButton type='submit' loading={loading}>Verify</CButton>
-                <CLink href='/login'>Login</CLink>
+                <div className='auth-action-row'>
+                    <CButton type="button" onClick={handleResend} disabled={sendCountdown.isActive || loading} size='medium' className='auth-form-button'>
+                        Resend Code{sendCountdown.isActive && ` (${sendCountdown.secondsLeft}s)`}
+                    </CButton>
+                    <CButton type='submit' loading={loading} size='medium' className='auth-form-button'>Verify</CButton>
+                    <CLink href='/login' className='auth-secondary-link'>Login</CLink>
+                </div>
             </form>
         </div>
     )

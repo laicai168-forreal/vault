@@ -79,7 +79,7 @@
 
     .admin-cars-row {
         display: grid;
-        grid-template-columns: minmax(0, 2fr) minmax(9rem, 1fr) minmax(8rem, 1fr) minmax(16rem, 1.2fr);
+        grid-template-columns: 3.5rem minmax(0, 2fr) minmax(9rem, 1fr) minmax(8rem, 1fr) minmax(16rem, 1.2fr);
         gap: 1rem;
         align-items: center;
         padding: 1rem 1.25rem;
@@ -93,6 +93,23 @@
     .admin-cars-row-header {
         font-weight: 700;
         background: #f6f6f6;
+    }
+
+    .admin-cars-thumb {
+        display: inline-flex;
+        width: 2.5rem;
+        height: 2.5rem;
+        border-radius: 4px;
+        overflow: hidden;
+        border: 1px solid #d4d4d4;
+        background: #fafafa;
+
+        img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            display: block;
+        }
     }
 
     .admin-cars-actions {

@@ -140,6 +140,7 @@ const CarDetail = () => {
                             product_line={currentCar.product_line}
                             release_date_approximate={currentCar.release_date_approximate}
                             release_date_ai={currentCar.release_date_ai}
+                            source_url={currentCar.source_url}
                             loadingAdd={currentCar.loadingAdd}
                             loadingLike={currentCar.loadingLike}
                             onCorrectInfo={() => navigate(`/cars/edit?actor=customer&intent=suggest&cid=${currentCar.id}`)}
