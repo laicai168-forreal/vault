@@ -1,0 +1,4 @@
+export const MESSAGING_SOCKET_EVENT = "malo:message-event";
+export const MESSAGING_SOCKET_INACTIVITY_MS = 60 * 60 * 1000;
+export const MESSAGING_SOCKET_MAX_RETRIES = 4;
+export const MESSAGING_SOCKET_RETRY_BASE_DELAY_MS = 2000;

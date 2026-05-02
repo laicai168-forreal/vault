@@ -22,6 +22,7 @@ import HotWheelsCrawlHelper from "../layout/pages/crawler/HotWheelsCrawlHelper";
 import CollectionDetail from "../layout/pages/user/CollectionDetail";
 import UserHome from "../layout/pages/user/UserHome";
 import UserConnections from "../layout/pages/user/UserConnections";
+import MessageCenter from "../layout/pages/user/MessageCenter";
 import AdminCars from "../layout/pages/admin/AdminCars";
 import AdminCarRequests from "../layout/pages/admin/AdminCarRequests";
 import AdminCarRequestReview from "../layout/pages/admin/AdminCarRequestReview";
@@ -62,6 +63,7 @@ const router = createBrowserRouter([
       { path: "collection_detail", element: <CollectionDetail /> },
       { path: "users/:userId", element: <UserHome /> },
       { path: "users/:userId/network", element: <UserConnections /> },
+      { path: "messages", element: <MessageCenter /> },
       { path: "crawlers", element: <Crawlers /> },
       { path: "crawlers/mini_gt", element: <MGTCrawlHelper /> },
       { path: "crawlers/tarmac", element: <TWCrawlHelper /> },

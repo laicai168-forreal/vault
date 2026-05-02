@@ -1,5 +1,7 @@
 import { Outlet, Navigate, useNavigate } from "react-router-dom";
 import NavBar from "./NavBar";
+import MessagingLauncher from "../components/MessagingLauncher";
+import MessagingSocketBridge from "../components/MessagingSocketBridge";
 import { useSelector } from "react-redux";
 import { RootState } from "../store/store";
 import { Box, Modal, Typography } from "@mui/material";
@@ -22,9 +24,11 @@ export default function ProtectedLayout() {
 	return (
 		<div className="layout-wrapper">
 			<NavBar />
+			<MessagingSocketBridge />
 			<main className="content-container p-4">
 				<Outlet />
 			</main>
+			<MessagingLauncher />
 		</div>
 	);
 }

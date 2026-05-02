@@ -7,7 +7,7 @@ import { useSelector } from "react-redux";
 
 import defaultAvatar from "../../../assets/images/default-avatar.jpg";
 import defaultItemImage from "../../../assets/images/default_item_image.jpg";
-import { getPublicUserProfile, getFollowStatus, followUser, unfollowUser } from "../../../api/userApi";
+import { blockUser, getFollowStatus, getPublicUserProfile, followUser, unblockUser, unfollowUser } from "../../../api/userApi";
 import CButton from "../../../components/common/CButton";
 import CContainer from "../../../components/common/CContainer";
 import CImage from "../../../components/common/CImage";
@@ -29,6 +29,7 @@ const UserHome = () => {
     const [followStatus, setFollowStatus] = useState<FollowStatus | null>(null);
     const [loading, setLoading] = useState(true);
     const [followLoading, setFollowLoading] = useState(false);
+    const [blockLoading, setBlockLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const isOwnProfile = !!userId && !!currentUser?.id && currentUser.id === userId;
@@ -111,6 +112,47 @@ const UserHome = () => {
         }
     });
 
+    const handleBlockToggle = useAuthAction(async () => {
+        if (!userId || isOwnProfile) return;
+
+        setBlockLoading(true);
+        setError(null);
+
+        try {
+            const nextStatus = followStatus?.blocking
+                ? await unblockUser(userId)
+                : await blockUser(userId);
+
+            const previousStatus = followStatus;
+
+            setFollowStatus(nextStatus);
+            setProfile((prev) => {
+                if (!prev) return prev;
+
+                const wasFollowing = !!previousStatus?.following;
+                const wasFollowedBy = !!previousStatus?.followedBy;
+
+                return {
+                    ...prev,
+                    stats: {
+                        ...prev.stats,
+                        followersCount: Math.max(0, prev.stats.followersCount - (wasFollowing && !nextStatus.following ? 1 : 0)),
+                        followingCount: Math.max(0, prev.stats.followingCount - (wasFollowedBy && !nextStatus.followedBy ? 1 : 0)),
+                    },
+                };
+            });
+        } catch (blockError: any) {
+            setError(blockError?.response?.data?.detail || blockError?.message || "Failed to update block status.");
+        } finally {
+            setBlockLoading(false);
+        }
+    });
+
+    const handleOpenMessage = useAuthAction(async () => {
+        if (!userId || isOwnProfile) return;
+        navigate(`/messages?userId=${userId}`);
+    });
+
     const renderCollectionCard = (item: PublicUserCollectionSummary) => (
         <button
             type="button"
@@ -170,11 +212,27 @@ const UserHome = () => {
                             <>
                                 <h1>{profile?.user?.username || "Collector"}</h1>
                                 <p className="user-home-meta-line">
-                                    {followStatus?.isFriend ? "Friends" : "Collector"}
+                                    {followStatus?.blocking
+                                        ? "Blocked"
+                                        : followStatus?.blockedBy
+                                            ? "Unavailable"
+                                            : followStatus?.isFriend
+                                                ? "Friends"
+                                                : "Collector"}
                                 </p>
                                 <p className="user-home-bio">
                                     {profile?.user?.bio || "This collector has not added a bio yet."}
                                 </p>
+                                {!loading && followStatus?.blocking && (
+                                    <p className="user-home-relationship-note">
+                                        You blocked this collector. They cannot message or follow you while the block is active.
+                                    </p>
+                                )}
+                                {!loading && followStatus?.blockedBy && (
+                                    <p className="user-home-relationship-note">
+                                        This collector has blocked you. Follow and messaging actions are unavailable.
+                                    </p>
+                                )}
                             </>
                         )}
                     </div>
@@ -206,8 +264,25 @@ const UserHome = () => {
 
                     {!isOwnProfile && (
                         <div className="user-home-actions">
-                            <CButton onClick={handleFollowToggle} disabled={followLoading}>
+                            <CButton
+                                theme="outline-primary"
+                                onClick={handleOpenMessage}
+                                disabled={followLoading || blockLoading || !!followStatus?.blocking || !!followStatus?.blockedBy}
+                            >
+                                Message
+                            </CButton>
+                            <CButton
+                                onClick={handleFollowToggle}
+                                disabled={followLoading || blockLoading || !!followStatus?.blocking || !!followStatus?.blockedBy}
+                            >
                                 {followLoading ? "Updating..." : followStatus?.following ? "Unfollow" : "Follow"}
+                            </CButton>
+                            <CButton
+                                theme={followStatus?.blocking ? "outline-primary" : "warn"}
+                                onClick={handleBlockToggle}
+                                disabled={followLoading || blockLoading || !!followStatus?.blockedBy}
+                            >
+                                {blockLoading ? "Updating..." : followStatus?.blocking ? "Unblock" : "Block"}
                             </CButton>
                         </div>
                     )}

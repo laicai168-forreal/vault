@@ -1,6 +1,6 @@
 import './Cinput.scss';
 
-type CInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'> & {
+type CInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value' | 'onKeyDown'> & {
     value?: string;
     label?: string;
     tip?: string;
@@ -11,6 +11,8 @@ type CInputProps = Omit<React.InputHTMLAttributes<HTMLInputElement>, 'onChange' 
     onChange?: (inValue: Record<string, string> | string) => void;
     multiline?: boolean;
     rows?: number;
+    onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
+    inputRef?: React.Ref<HTMLInputElement | HTMLTextAreaElement>;
 }
 
 const CInput = ({
@@ -27,6 +29,9 @@ const CInput = ({
     rows = 4,
     disabled,
     required,
+    onKeyDown,
+    inputRef,
+    maxLength,
     ...rest
 }: CInputProps) => {
     return (
@@ -42,18 +47,22 @@ const CInput = ({
             ) : null}
             {
                 multiline ? (
-                    <textarea
-                        className={`form-input form-textarea ${error ? 'form-input-error' : ''}`}
-                        name={name}
-                        value={value}
-                        rows={rows}
-                        placeholder={placeholder}
-                        disabled={disabled}
-                        required={required}
-                        onChange={e => onChange(fieldKey ? { [fieldKey]: e.target.value } : e.target.value)}
+                <textarea
+                    ref={inputRef as React.Ref<HTMLTextAreaElement> | undefined}
+                    className={`form-input form-textarea ${error ? 'form-input-error' : ''}`}
+                    name={name}
+                    value={value}
+                    rows={rows}
+                    placeholder={placeholder}
+                    disabled={disabled}
+                    required={required}
+                    maxLength={maxLength}
+                    onKeyDown={onKeyDown as React.KeyboardEventHandler<HTMLTextAreaElement> | undefined}
+                    onChange={e => onChange(fieldKey ? { [fieldKey]: e.target.value } : e.target.value)}
                     />
                 ) : (
                     <input
+                        ref={inputRef as React.Ref<HTMLInputElement> | undefined}
                         className={`form-input ${error ? 'form-input-error' : ''}`}
                         type={type}
                         name={name}
@@ -61,6 +70,7 @@ const CInput = ({
                         placeholder={placeholder}
                         disabled={disabled}
                         required={required}
+                        onKeyDown={onKeyDown as React.KeyboardEventHandler<HTMLInputElement> | undefined}
                         onChange={e => onChange(fieldKey ? { [fieldKey]: e.target.value } : e.target.value)}
                         {...rest}
                     />

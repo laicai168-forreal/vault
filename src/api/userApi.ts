@@ -4,7 +4,10 @@ import { apiConfig } from './config';
 import { getBearerAuthHeaders } from './authHeaders';
 import {
     CreateProfileImageUploadPayload,
+    DirectConversationResponse,
+    DirectConversationListResponse,
     FollowStatus,
+    MessageSocketTicketResponse,
     ProfileImageUploadResponse,
     PublicUserConnectionListResponse,
     PublicUserProfileResponse,
@@ -42,6 +45,7 @@ const normalizeUserProfile = (data: any): UserProfile => ({
     address: data?.address ?? null,
     age: data?.age ?? null,
     profileImageUrl: data?.profile_image_url ?? data?.profileImageUrl ?? null,
+    messageNotificationsMuted: !!(data?.message_notifications_muted ?? data?.messageNotificationsMuted),
 });
 
 const normalizeAdminUserListItem = (data: any): AdminUserListItem => ({
@@ -171,6 +175,84 @@ export const unfollowUser = async (
     idToken?: string
 ): Promise<FollowStatus> => {
     const response = await api.delete(`/users/follows/${userId}`, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const blockUser = async (
+    userId: string,
+    idToken?: string
+): Promise<FollowStatus> => {
+    const response = await api.post(`/users/blocks/${userId}`, undefined, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const unblockUser = async (
+    userId: string,
+    idToken?: string
+): Promise<FollowStatus> => {
+    const response = await api.delete(`/users/blocks/${userId}`, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const getDirectConversation = async (
+    userId: string,
+    params?: { limit?: number; before?: string },
+    idToken?: string
+): Promise<DirectConversationResponse> => {
+    const response = await api.get(`/users/messages/direct/${userId}`, {
+        params,
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const listDirectConversations = async (
+    idToken?: string
+): Promise<DirectConversationListResponse> => {
+    const response = await api.get('/users/messages/direct', {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const sendDirectMessage = async (
+    userId: string,
+    payload: { text: string },
+    idToken?: string
+): Promise<DirectConversationResponse> => {
+    const response = await api.post(`/users/messages/direct/${userId}`, payload, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const markDirectConversationRead = async (
+    userId: string,
+    idToken?: string
+): Promise<{ message: string }> => {
+    const response = await api.post(`/users/messages/direct/${userId}/read`, undefined, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const createMessageSocketTicket = async (
+    idToken?: string
+): Promise<MessageSocketTicketResponse> => {
+    const response = await api.post('/users/messages/socket-ticket', undefined, {
         headers: getBearerAuthHeaders(idToken),
     });
 

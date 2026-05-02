@@ -10,6 +10,7 @@ import defaultAvatar from '../assets/images/default-avatar.jpg';
 import CImage from '../components/common/CImage';
 import CSearchInput from '../components/CSearchInput';
 import useClickOutside from '../hooks/useClickOutSide';
+import useMessageInbox from '../hooks/useMessageInbox';
 import { updateFilter } from '../store/filter/filterSlice';
 import { AppDispatch, RootState } from '../store/store';
 import { signOut } from '../store/auth/authSlice';
@@ -22,6 +23,9 @@ export default function NavBar() {
 
 	const { isAuthenticated, authData } = useSelector((state: RootState) => state.auth);
 	const { currentUser } = useSelector((state: RootState) => state.user);
+	const { totalUnreadCount } = useMessageInbox({
+		enabled: isAuthenticated && !currentUser?.messageNotificationsMuted,
+	});
 	const { filterData: { keyword } } = useSelector((state: RootState) => state.filter);
 	const [searchParams, setSearchParams] = useSearchParams();
 	const [isDropDownOpened, setIsDropDownOpened] = useState(false);
@@ -73,6 +77,10 @@ export default function NavBar() {
 				<Link to="/collection_list" className="nav-option">My Collections</Link>
 				<Link to="/cars" className="nav-option">Cars</Link>
 				<Link to="/brands" className="nav-option">Brands</Link>
+				<Link to="/messages" className="nav-option nav-messages-link">
+					Messages
+					{!!totalUnreadCount && <span className="nav-message-badge">{totalUnreadCount}</span>}
+				</Link>
 				<Link to="/settings" className="nav-option">Settings</Link>
 
 				{/* <Link to="/login" className="hover:text-blue-400">Login</Link> */}
@@ -138,6 +146,16 @@ export default function NavBar() {
 									{
 										isAuthenticated &&
 										<button
+											className="drop-down-button"
+											onClick={() => handleDropDownButtonClick(() => navigate('/messages'))}>
+												Messages
+											</button>
+										}
+									</li>
+									<li>
+										{
+											isAuthenticated &&
+											<button
 											className="drop-down-button"
 											onClick={() => handleDropDownButtonClick(() => navigate('/account'))}>
 												My Profile

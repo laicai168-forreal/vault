@@ -1,0 +1,130 @@
+.messaging-launcher {
+    position: fixed;
+    right: 1.5rem;
+    bottom: 1.5rem;
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 0.75rem;
+}
+
+.messaging-launcher-toggle {
+    border: 1px solid var(--color-primary);
+    background: #fff;
+    color: var(--color-primary);
+    padding: 0.75rem 1rem;
+    font-size: 0.95rem;
+    font-weight: 500;
+    cursor: pointer;
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    display: inline-flex;
+    align-items: center;
+    gap: 0.6rem;
+}
+
+.messaging-launcher-badge {
+    min-width: 1.35rem;
+    height: 1.35rem;
+    padding: 0 0.35rem;
+    border-radius: 999px;
+    background: var(--color-danger);
+    color: #fff;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.76rem;
+    font-weight: 600;
+}
+
+.messaging-launcher-panel {
+    width: min(22rem, calc(100vw - 2rem));
+    background: #fff;
+    border: 1px solid var(--color-primary-soft);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+    display: flex;
+    flex-direction: column;
+}
+
+.messaging-launcher-header {
+    padding: 1rem;
+    border-bottom: 1px solid var(--color-primary-soft);
+    display: flex;
+    justify-content: space-between;
+    gap: 0.75rem;
+    align-items: flex-start;
+
+    h3 {
+        margin: 0 0 0.25rem;
+        font-size: 1rem;
+    }
+
+    p {
+        margin: 0;
+        color: #666;
+        font-size: 0.88rem;
+        line-height: 1.4;
+    }
+}
+
+.messaging-launcher-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.messaging-launcher-item {
+    display: flex;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+    border: none;
+    border-bottom: 1px solid #efefef;
+    background: #fff;
+    text-align: left;
+    cursor: pointer;
+}
+
+.messaging-launcher-avatar {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid var(--color-primary-soft);
+    background: #f3f3f3;
+    flex-shrink: 0;
+}
+
+.messaging-launcher-copy {
+    min-width: 0;
+
+    strong,
+    span {
+        display: block;
+    }
+
+    span {
+        margin-top: 0.2rem;
+        color: #666;
+        font-size: 0.85rem;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+}
+
+.messaging-launcher-empty {
+    padding: 1rem;
+    color: #666;
+    line-height: 1.5;
+}
+
+@media (max-width: 640px) {
+    .messaging-launcher {
+        right: 1rem;
+        bottom: 1rem;
+    }
+
+    .messaging-launcher-header {
+        flex-direction: column;
+        align-items: stretch;
+    }
+}
