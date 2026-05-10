@@ -94,6 +94,12 @@
         }
     }
 
+    .car-editor-source-variation {
+        color: #666;
+        font-size: 0.94rem;
+        font-weight: 400;
+    }
+
     .car-editor-source-meta {
         display: flex;
         flex-direction: column;
@@ -276,6 +282,13 @@
         color: #666;
         font-size: 0.9rem;
         line-height: 1.45;
+    }
+
+    .car-editor-high-level-controls {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        margin: -0.4rem 0 1rem;
     }
 
     .car-editor-check-group {

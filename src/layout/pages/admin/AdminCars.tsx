@@ -21,6 +21,7 @@ type CarsResponse = {
 };
 
 const PAGE_LIMIT = 20;
+type CarImagesState = "has_images" | "no_images" | "";
 
 const AdminCars = () => {
     const navigate = useNavigate();
@@ -35,6 +36,7 @@ const AdminCars = () => {
 
     const page = Number(searchParams.get("page") || "1");
     const keyword = searchParams.get("keyword") || "";
+    const carImagesState = (searchParams.get("carImagesState") || "") as CarImagesState;
     const isAdmin = currentUser?.role === "admin";
 
     useEffect(() => {
@@ -52,6 +54,7 @@ const AdminCars = () => {
             limit: PAGE_LIMIT,
             offset: (page - 1) * PAGE_LIMIT,
             includeHidden: true,
+            carImagesState: carImagesState || undefined,
         })
             .then((response: CarsResponse) => {
                 setItems(response.items || []);
@@ -64,7 +67,7 @@ const AdminCars = () => {
             .finally(() => {
                 setLoading(false);
             });
-    }, [isAdmin, keyword, page]);
+    }, [carImagesState, isAdmin, keyword, page]);
 
     const updateParams = (patch: Record<string, string | null>) => {
         const next = new URLSearchParams(searchParams);
@@ -118,11 +121,22 @@ const AdminCars = () => {
                     placeholder="Search existing cars"
                     onChange={(value) => setKeywordInput(typeof value === "string" ? value : "")}
                 />
+                <label className="admin-cars-toolbar-field">
+                    <span>Image Mode</span>
+                    <select
+                        value={carImagesState}
+                        onChange={(event) => updateParams({ carImagesState: event.target.value || null, page: "1" })}
+                    >
+                        <option value="">All Cars</option>
+                        <option value="no_images">No Images</option>
+                        <option value="has_images">Has Images</option>
+                    </select>
+                </label>
                 <div className="admin-cars-toolbar-actions">
                     <CButton onClick={() => updateParams({ keyword: keywordInput || null, page: "1" })}>
                         Search
                     </CButton>
-                    <CButton theme="mono" onClick={() => updateParams({ keyword: null, page: "1" })}>
+                    <CButton theme="mono" onClick={() => updateParams({ keyword: null, carImagesState: null, page: "1" })}>
                         Clear
                     </CButton>
                 </div>

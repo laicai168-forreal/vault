@@ -22,7 +22,15 @@ import HotWheelsCrawlHelper from "../layout/pages/crawler/HotWheelsCrawlHelper";
 import CollectionDetail from "../layout/pages/user/CollectionDetail";
 import UserHome from "../layout/pages/user/UserHome";
 import UserConnections from "../layout/pages/user/UserConnections";
+import UserCollectionsPage from "../layout/pages/user/UserCollectionsPage";
+import UserShowroomPostsPage from "../layout/pages/user/UserShowroomPostsPage";
+import UserReviewsPage from "../layout/pages/user/UserReviewsPage";
+import OrderHistory from "../layout/pages/user/OrderHistory";
 import MessageCenter from "../layout/pages/user/MessageCenter";
+import ShowroomFeed from "../layout/pages/showroom/ShowroomFeed";
+import ShowroomCreate from "../layout/pages/showroom/ShowroomCreate";
+import ShowroomDetail from "../layout/pages/showroom/ShowroomDetail";
+import Marketplace from "../layout/pages/showroom/Marketplace";
 import AdminCars from "../layout/pages/admin/AdminCars";
 import AdminCarRequests from "../layout/pages/admin/AdminCarRequests";
 import AdminCarRequestReview from "../layout/pages/admin/AdminCarRequestReview";
@@ -62,8 +70,17 @@ const router = createBrowserRouter([
       { path: "collection_list", element: <CollectionsList /> },
       { path: "collection_detail", element: <CollectionDetail /> },
       { path: "users/:userId", element: <UserHome /> },
+      { path: "users/:userId/collections", element: <UserCollectionsPage /> },
+      { path: "users/:userId/posts", element: <UserShowroomPostsPage /> },
+      { path: "users/:userId/reviews", element: <UserReviewsPage /> },
       { path: "users/:userId/network", element: <UserConnections /> },
+      { path: "orders", element: <OrderHistory /> },
       { path: "messages", element: <MessageCenter /> },
+      { path: "showroom", element: <ShowroomFeed /> },
+      { path: "marketplace", element: <Marketplace /> },
+      { path: "showroom/create", element: <ShowroomCreate /> },
+      { path: "showroom/:postId/edit", element: <ShowroomCreate /> },
+      { path: "showroom/:postId", element: <ShowroomDetail /> },
       { path: "crawlers", element: <Crawlers /> },
       { path: "crawlers/mini_gt", element: <MGTCrawlHelper /> },
       { path: "crawlers/tarmac", element: <TWCrawlHelper /> },

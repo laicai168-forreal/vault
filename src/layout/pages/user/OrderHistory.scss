@@ -1,0 +1,178 @@
+.order-history-page {
+    min-height: 100vh;
+    padding: 1.5rem;
+    background: #f3f3f3;
+    box-sizing: border-box;
+
+    .order-history-shell {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: var(--shadow-surface);
+        padding: 1.25rem;
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+    }
+
+    .order-history-tabs {
+        display: flex;
+        gap: 0.75rem;
+        flex-wrap: wrap;
+
+        button {
+            border: none;
+            border-radius: 999px;
+            padding: 0.65rem 1rem;
+            background: #f1f1f1;
+            color: #444;
+            font: inherit;
+            cursor: pointer;
+            box-shadow: var(--shadow-surface);
+
+            &.active {
+                background: var(--color-primary);
+                color: #fff;
+            }
+        }
+    }
+
+    .order-history-summary,
+    .order-history-empty {
+        color: #666;
+        line-height: 1.5;
+    }
+
+    .order-history-pagination {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        gap: 0.9rem;
+
+        span {
+            color: #666;
+            font-size: 0.9rem;
+        }
+    }
+
+    .order-history-list {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+        gap: 1rem;
+    }
+
+    .order-history-card {
+        background: #fff;
+        border-radius: 12px;
+        box-shadow: var(--shadow-surface);
+        overflow: hidden;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .order-history-product {
+        border: none;
+        background: #fff;
+        text-align: left;
+        padding: 0;
+        cursor: pointer;
+        display: flex;
+        flex-direction: column;
+    }
+
+    .order-history-product-image {
+        aspect-ratio: 1;
+        background: #f3f3f3;
+        overflow: hidden;
+    }
+
+    .order-history-product-copy {
+        padding: 0.9rem;
+        display: flex;
+        flex-direction: column;
+        gap: 0.3rem;
+
+        strong {
+            font-size: 0.95rem;
+            font-weight: 500;
+            line-height: 1.4;
+        }
+    }
+
+    .order-history-status,
+    .order-history-price {
+        color: #666;
+        font-size: 0.85rem;
+    }
+
+    .order-history-status {
+        text-transform: capitalize;
+
+        &.sold {
+            color: var(--color-danger);
+        }
+
+        &.pending {
+            color: #b7791f;
+        }
+    }
+
+    .order-history-meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 0.75rem;
+        align-items: center;
+        padding: 0.9rem;
+        border-top: 1px solid #efefef;
+    }
+
+    .order-history-partner {
+        display: flex;
+        gap: 0.75rem;
+        align-items: center;
+        min-width: 0;
+
+        img,
+        .c-image,
+        .c-image img {
+            width: 2.5rem;
+            height: 2.5rem;
+            border-radius: 999px;
+            overflow: hidden;
+        }
+
+        div {
+            min-width: 0;
+        }
+
+        strong,
+        span {
+            display: block;
+        }
+
+        strong {
+            font-size: 0.92rem;
+            font-weight: 500;
+        }
+
+        span {
+            color: #666;
+            font-size: 0.82rem;
+        }
+    }
+
+    .order-history-review-state {
+        margin-top: 0.2rem;
+        color: #666;
+        font-size: 0.78rem !important;
+        line-height: 1.45;
+    }
+
+    @media (max-width: 640px) {
+        padding: 1rem;
+
+        .order-history-meta {
+            flex-direction: column;
+            align-items: stretch;
+        }
+    }
+}

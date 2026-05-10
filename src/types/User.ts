@@ -61,6 +61,46 @@ export type PublicUserProfileResponse = {
         limit: number;
         offset: number;
     };
+    reviews?: {
+        summary: {
+            totalReviews: number;
+            averageRating?: number | null;
+        };
+        items: Array<{
+            id: string;
+            showroom_post_id: string;
+            rating: number;
+            comment: string;
+            created_at?: string | null;
+            reviewer: {
+                id: string;
+                username?: string | null;
+                profile_image_url?: string | null;
+            };
+            reviewee: {
+                id: string;
+                username?: string | null;
+                profile_image_url?: string | null;
+            };
+            showroom_post: {
+                id: string;
+                title?: string | null;
+            };
+        }>;
+    };
+};
+
+export type PublicUserReviewItem = NonNullable<PublicUserProfileResponse["reviews"]>["items"][number];
+
+export type PublicUserReviewListResponse = {
+    summary: {
+        totalReviews: number;
+        averageRating?: number | null;
+    };
+    items: PublicUserReviewItem[];
+    total: number;
+    limit: number;
+    offset: number;
 };
 
 export type FollowStatus = {
@@ -82,7 +122,8 @@ export type DirectMessageItem = {
 export type DirectConversationResponse = {
     conversationId: string;
     partnerUserId: string;
-    mode: 'friend' | 'request_pending' | 'request_available' | 'direct_unlocked' | 'blocking' | 'blocked_by';
+    mode: 'friend' | 'request_pending' | 'request_available' | 'direct_unlocked' | 'blocking' | 'blocked_by' | 'transaction';
+    conversationType: 'direct' | 'showroom_transaction';
     canSend: boolean;
     lockReason?: string | null;
     isFriend: boolean;
@@ -91,6 +132,53 @@ export type DirectConversationResponse = {
     canSendMedia: boolean;
     hasConversation: boolean;
     unreadCount: number;
+    showroomContext?: {
+        postId?: string | null;
+        title?: string | null;
+        imageUrl?: string | null;
+        price?: number | null;
+        currency?: string | null;
+        transactionStatus?: 'available' | 'pending' | 'sold' | null;
+        sellerUserId?: string | null;
+        buyerUserId?: string | null;
+    } | null;
+    canSellerUpdateTransactionStatus?: boolean;
+    transactionReview?: {
+        transactionStatus?: 'available' | 'pending' | 'sold' | null;
+        viewerReview?: {
+            id: string;
+            rating: number;
+            comment: string;
+            created_at?: string | null;
+            reviewer: {
+                id: string;
+                username?: string | null;
+                profile_image_url?: string | null;
+            };
+            reviewee: {
+                id: string;
+                username?: string | null;
+                profile_image_url?: string | null;
+            };
+        } | null;
+        partnerReview?: {
+            id: string;
+            rating: number;
+            comment: string;
+            created_at?: string | null;
+            reviewer: {
+                id: string;
+                username?: string | null;
+                profile_image_url?: string | null;
+            };
+            reviewee: {
+                id: string;
+                username?: string | null;
+                profile_image_url?: string | null;
+            };
+        } | null;
+        canLeaveReview?: boolean;
+    } | null;
     messages: DirectMessageItem[];
     nextCursor?: string | null;
     hasMore: boolean;
@@ -99,6 +187,7 @@ export type DirectConversationResponse = {
 export type DirectConversationListItem = {
     conversationId: string;
     partnerUserId: string;
+    conversationType: 'direct' | 'showroom_transaction';
     partner: {
         id?: string | null;
         username?: string | null;
@@ -110,11 +199,21 @@ export type DirectConversationListItem = {
     lastMessageSenderId?: string | null;
     pendingRequest: boolean;
     unreadCount: number;
-    mode: 'friend' | 'request_pending' | 'request_available' | 'direct_unlocked' | 'blocking' | 'blocked_by';
+    mode: 'friend' | 'request_pending' | 'request_available' | 'direct_unlocked' | 'blocking' | 'blocked_by' | 'transaction';
     isFriend: boolean;
     blocking: boolean;
     blockedBy: boolean;
     canSendMedia: boolean;
+    showroomContext?: {
+        postId?: string | null;
+        title?: string | null;
+        imageUrl?: string | null;
+        price?: number | null;
+        currency?: string | null;
+        transactionStatus?: 'available' | 'pending' | 'sold' | null;
+        sellerUserId?: string | null;
+        buyerUserId?: string | null;
+    } | null;
 };
 
 export type DirectConversationListResponse = {
@@ -141,4 +240,42 @@ export type PublicUserConnectionListResponse = {
     total: number;
     limit: number;
     offset: number;
+};
+
+export type OrderHistoryItem = {
+    conversationId: string;
+    partnerUserId: string;
+    partner: {
+        id?: string | null;
+        username?: string | null;
+        profileImageUrl?: string | null;
+        bio?: string | null;
+    };
+    showroomContext: {
+        postId?: string | null;
+        title?: string | null;
+        imageUrl?: string | null;
+        price?: number | null;
+        currency?: string | null;
+        transactionStatus?: 'available' | 'pending' | 'sold' | null;
+        sellerUserId?: string | null;
+        buyerUserId?: string | null;
+    };
+    lastMessageAt?: string | null;
+    lastMessagePreview?: string | null;
+    lastMessageSenderId?: string | null;
+    role: 'selling' | 'buying';
+    unreadCount: number;
+    reviewState?: {
+        viewerHasReviewed: boolean;
+        partnerHasReviewed: boolean;
+    } | null;
+};
+
+export type OrderHistoryResponse = {
+    items: OrderHistoryItem[];
+    total: number;
+    limit: number;
+    offset: number;
+    role: 'selling' | 'buying';
 };

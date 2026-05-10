@@ -76,6 +76,11 @@
     display: flex;
 }
 
+.nav-inline-drop-down {
+    position: relative;
+    display: flex;
+}
+
 .nav-avatar-frame {
     width: 2rem;
     height: 2rem;
@@ -119,6 +124,12 @@
     }
 }
 
+.nav-inline-panel {
+    left: 0;
+    right: auto;
+    top: 100%;
+}
+
 .drop-down-button {
     color: #2b2e2f;
     border: none;
@@ -128,4 +139,12 @@
     padding: 0.5em 1.5em 0.5em 0.5em;
     width: 100%;
     text-align: start;
+    white-space: nowrap;
+}
+
+.nav-drop-down-button-inline {
+    display: inline-flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.65rem;
 }

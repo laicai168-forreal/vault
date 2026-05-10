@@ -23,6 +23,7 @@ export type GetCarParams = {
 	keyword?: string;
 	obrd?: string;
 	includeHidden?: boolean;
+	carImagesState?: "has_images" | "no_images";
 }
 
 export type AdminCarPayload = {
@@ -40,6 +41,7 @@ export type AdminCarPayload = {
 	source_url?: string;
 	release_date_approximate?: string;
 	description_ai?: string;
+	is_visible?: boolean;
 	is_chase?: boolean;
 	is_limited?: boolean;
 	limited_pieces?: number | null;
@@ -231,7 +233,7 @@ adminApi.interceptors.request.use((config: InternalAxiosRequestConfig<ApiConfigD
 	return config;
 });
 
-export const fetchCars = async ({ limit, offset, bid, keyword, obrd, includeHidden }: GetCarParams) => {
+export const fetchCars = async ({ limit, offset, bid, keyword, obrd, includeHidden, carImagesState }: GetCarParams) => {
 	const params: GetCarParams = {
 		limit: limit || 20,
 		bid,
@@ -240,6 +242,7 @@ export const fetchCars = async ({ limit, offset, bid, keyword, obrd, includeHidd
 	if (keyword) params.keyword = keyword;
 	if (obrd !== undefined) params.obrd = obrd;
 	if (includeHidden) params.includeHidden = true;
+	if (carImagesState) params.carImagesState = carImagesState;
 	const response = await adminApi.get('/cars', {
 		params,
 		headers: getBearerAuthHeaders(),

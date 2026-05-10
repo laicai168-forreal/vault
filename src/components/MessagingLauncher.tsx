@@ -49,7 +49,11 @@ const MessagingLauncher = () => {
                                     key={item.conversationId}
                                     type="button"
                                     className="messaging-launcher-item"
-                                    onClick={() => navigate(`/messages?userId=${item.partnerUserId}`)}
+                                    onClick={() => navigate(
+                                        item.showroomContext?.postId
+                                            ? `/messages?userId=${item.partnerUserId}&conversationId=${item.conversationId}&showroomPostId=${item.showroomContext.postId}`
+                                            : `/messages?userId=${item.partnerUserId}&conversationId=${item.conversationId}`
+                                    )}
                                 >
                                     <div className="messaging-launcher-avatar">
                                         <CImage
@@ -61,7 +65,7 @@ const MessagingLauncher = () => {
                                     </div>
                                     <div className="messaging-launcher-copy">
                                         <strong>{item.partner?.username || "Collector"}</strong>
-                                        <span>{item.lastMessagePreview || "No messages yet."}</span>
+                                        <span>{item.showroomContext?.title || item.lastMessagePreview || "No messages yet."}</span>
                                     </div>
                                 </button>
                             ))

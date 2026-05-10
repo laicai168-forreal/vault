@@ -1,22 +1,9 @@
 .brands-page {
-  padding: 1.5rem;
   display: flex;
   flex-direction: column;
   gap: 1rem;
 }
 
-.brands-page-header {
-  border: 1px solid var(--color-primary-soft, #8e8e8e);
-  border-radius: 4px;
-  background: #fff;
-  padding: 1rem 1.2rem;
-}
-
-.brands-page-header h1 {
-  margin: 0 0 0.35rem;
-}
-
-.brands-page-header p,
 .brands-page-loading,
 .brands-page-alert {
   margin: 0;
@@ -28,18 +15,26 @@
 }
 
 .brands-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
   gap: 1rem;
 }
 
 .brand-card {
-  border: 1px solid var(--color-primary-soft, #8e8e8e);
-  border-radius: 4px;
   background: #fff;
   display: flex;
   flex-direction: column;
   overflow: hidden;
+  border-radius: 12px;
+  box-shadow: var(--shadow-surface);
+  transition:
+    box-shadow 220ms ease,
+    transform 220ms ease,
+    background-color 220ms ease;
+}
+
+.brand-card:hover {
+  box-shadow: var(--shadow-surface-hover);
+  background-color: #fff;
+  transform: translateY(-1px);
 }
 
 .brand-card-hidden {
@@ -56,6 +51,7 @@
   gap: 0.9rem;
   text-align: left;
   cursor: pointer;
+  flex: 1;
 }
 
 .brand-card-main:disabled {
@@ -64,13 +60,13 @@
 
 .brand-card-logo {
   width: 100%;
-  aspect-ratio: 16 / 9;
+  aspect-ratio: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   background: linear-gradient(180deg, #fafafa 0%, #f2f2f2 100%);
   border: 1px solid #ececec;
-  border-radius: 4px;
+  border-radius: 12px;
   overflow: hidden;
 }
 
@@ -97,7 +93,7 @@
 .brand-card-content h2 {
   margin: 0;
   font-size: 1rem;
-  color: var(--color-primary);
+  color: var(--color-font-main, #202020);
 }
 
 .brand-card-content span {

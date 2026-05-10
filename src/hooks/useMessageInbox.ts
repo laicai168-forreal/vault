@@ -62,11 +62,14 @@ export const useMessageInbox = (options?: UseMessageInboxOptions) => {
         if (!enabled || !isAuthenticated) return;
 
         const handleMessageEvent = (event: Event) => {
-            const customEvent = event as CustomEvent<{ type?: string; partnerUserId?: string }>;
-            if (customEvent.detail?.type === "conversation.read" && customEvent.detail?.partnerUserId) {
+            const customEvent = event as CustomEvent<{ type?: string; partnerUserId?: string; conversationId?: string }>;
+            if (customEvent.detail?.type === "conversation.read" && (customEvent.detail?.conversationId || customEvent.detail?.partnerUserId)) {
                 let clearedUnreadCount = 0;
                 setItems((currentItems) => currentItems.map((item) => {
-                    if (item.partnerUserId === customEvent.detail?.partnerUserId) {
+                    const matchesConversation = customEvent.detail?.conversationId
+                        ? item.conversationId === customEvent.detail.conversationId
+                        : item.partnerUserId === customEvent.detail?.partnerUserId;
+                    if (matchesConversation) {
                         clearedUnreadCount = item.unreadCount || 0;
                         return { ...item, unreadCount: 0 };
                     }

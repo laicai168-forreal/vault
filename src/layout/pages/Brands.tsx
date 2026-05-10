@@ -1,4 +1,5 @@
 import '../../styles/Brands.scss';
+import '../../styles/ListingGrid.scss';
 
 import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
@@ -89,22 +90,13 @@ const Brands = () => {
     };
 
     return (
-        <div className="brands-page">
-            <div className="brands-page-header">
-                <div>
-                    <h1>Featured Brands</h1>
-                    <p>
-                        Browse the brands we currently feature in the catalog and see how many cars we have for each one.
-                    </p>
-                </div>
-            </div>
-
+        <div className="brands-page listing-page-shell">
             {error && <div className="brands-page-alert">{error}</div>}
 
             {loading && <div className="brands-page-loading">Loading brands...</div>}
 
             {!loading && !error && (
-                <div className='brands-grid'>
+                <div className='brands-grid listing-grid'>
                     {featuredBrands.map((brand) => {
                         const normalizedName = String(brand.name || '').trim().toLowerCase();
                         const logo = BRAND_LOGO[normalizedName];
@@ -112,7 +104,7 @@ const Brands = () => {
                         const isHidden = brand.is_visible === false;
 
                         return (
-                            <div key={brand.id} className={`brand-card${isHidden ? ' brand-card-hidden' : ''}`}>
+                            <div key={brand.id} className={`brand-card listing-card${isHidden ? ' brand-card-hidden' : ''}`}>
                                 <button
                                     className="brand-card-main"
                                     disabled={isHidden}

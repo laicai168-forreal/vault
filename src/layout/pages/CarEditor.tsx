@@ -52,6 +52,7 @@ type CarEditorForm = {
     source_url: string;
     release_date_approximate: string;
     description_ai: string;
+    pending_for_public: boolean;
     is_chase: boolean;
     is_limited: boolean;
     limited_pieces: string;
@@ -72,6 +73,7 @@ const emptyForm: CarEditorForm = {
     source_url: "",
     release_date_approximate: "",
     description_ai: "",
+    pending_for_public: false,
     is_chase: false,
     is_limited: false,
     limited_pieces: "",
@@ -91,6 +93,35 @@ const buildAdminImageSearchQuery = (form: CarEditorForm) =>
         .filter(Boolean)
         .join(" ");
 
+function getFirstVariationSummary(car?: Partial<Car> | null) {
+    const additionalInfo = car?.additional_info;
+    if (!additionalInfo || typeof additionalInfo !== "object" || Array.isArray(additionalInfo)) {
+        return null;
+    }
+
+    const variations = (additionalInfo as { variations?: unknown }).variations;
+    if (!Array.isArray(variations) || !variations.length) {
+        return null;
+    }
+
+    const firstVariation = variations[0];
+    if (!firstVariation || typeof firstVariation !== "object" || Array.isArray(firstVariation)) {
+        return null;
+    }
+
+    const color = "color" in firstVariation ? String((firstVariation as { color?: unknown }).color || "").trim() : "";
+    const tampo = "tampo" in firstVariation ? String((firstVariation as { tampo?: unknown }).tampo || "").trim() : "";
+
+    if (!color && !tampo) {
+        return null;
+    }
+
+    return {
+        color,
+        tampo,
+    };
+}
+
 function normalizeCarToForm(car?: Partial<Car> | null): CarEditorForm {
     if (!car) return emptyForm;
 
@@ -109,6 +140,7 @@ function normalizeCarToForm(car?: Partial<Car> | null): CarEditorForm {
         source_url: car.source_url || car.product_url || "",
         release_date_approximate: car.release_date_approximate || "",
         description_ai: car.description_ai || "",
+        pending_for_public: car.is_visible === false,
         is_chase: false,
         is_limited: false,
         limited_pieces: "",
@@ -192,6 +224,7 @@ const CarEditor = () => {
                         source_url: baseForm.source_url,
                         release_date_approximate: String(requestPayload.release_date_approximate || baseForm.release_date_approximate || ""),
                         description_ai: String(requestPayload.description_ai || baseForm.description_ai || ""),
+                        pending_for_public: typeof requestPayload.is_visible === "boolean" ? !requestPayload.is_visible : baseForm.pending_for_public,
                         is_chase: typeof requestPayload.is_chase === "boolean" ? requestPayload.is_chase : baseForm.is_chase,
                         is_limited: typeof requestPayload.is_limited === "boolean" ? requestPayload.is_limited : baseForm.is_limited,
                         limited_pieces: requestPayload.limited_pieces ? String(requestPayload.limited_pieces) : baseForm.limited_pieces,
@@ -472,6 +505,7 @@ const CarEditor = () => {
         source_url: form.source_url || undefined,
         release_date_approximate: form.release_date_approximate || undefined,
         description_ai: form.description_ai || undefined,
+        is_visible: !form.pending_for_public,
         is_chase: form.is_chase,
         is_limited: form.is_limited,
         limited_pieces: form.is_limited && form.limited_pieces ? Number(form.limited_pieces) : null,
@@ -481,7 +515,7 @@ const CarEditor = () => {
     });
 
     const buildCustomerPayload = () => {
-        const basePayload = buildAdminPayload();
+        const { is_visible: _ignoredVisibility, ...basePayload } = buildAdminPayload();
 
         return {
         car_id: cid || undefined,
@@ -497,6 +531,7 @@ const CarEditor = () => {
     };
 
     const adminImageSearchQuery = useMemo(() => buildAdminImageSearchQuery(form), [form]);
+    const firstVariationSummary = useMemo(() => getFirstVariationSummary(sourceCar), [sourceCar]);
     const adminJsonPreview = JSON.stringify(
         {
             loaded_car: sourceCar,
@@ -707,7 +742,15 @@ const CarEditor = () => {
                         <div className="car-editor-source-card">
                             <div>
                                 <strong>Loaded from existing entry</strong>
-                                <p>{sourceCar.title || "Untitled car"}</p>
+                                <p>
+                                    {sourceCar.title || "Untitled car"}
+                                    {firstVariationSummary && (
+                                        <span className="car-editor-source-variation">
+                                            {firstVariationSummary.color ? ` · ${firstVariationSummary.color}` : ""}
+                                            {firstVariationSummary.tampo ? ` · ${firstVariationSummary.tampo}` : ""}
+                                        </span>
+                                    )}
+                                </p>
                             </div>
                             <div className="car-editor-source-meta">
                                 <span>{sourceCar.brand || "Unknown brand"}</span>
@@ -727,6 +770,22 @@ const CarEditor = () => {
                     <div className="car-editor-grid">
                         <section className="car-editor-section">
                             <h2>Core Details</h2>
+                            {actor === "admin" && (
+                                <div className="car-editor-high-level-controls">
+                                    <label className="car-editor-check">
+                                        <input type="checkbox" checked={form.pending_for_public} onChange={handleCheckboxChange("pending_for_public")} />
+                                        <span>Pending for public</span>
+                                    </label>
+                                    <CButton
+                                        size="small"
+                                        onClick={handleSubmit}
+                                        disabled={isSubmitDisabled}
+                                        loading={saving}
+                                    >
+                                        Save Changes
+                                    </CButton>
+                                </div>
+                            )}
                             {existingImages.length > 0 && (
                                 <div className="car-editor-image-manager">
                                     <div className="car-editor-primary-image">

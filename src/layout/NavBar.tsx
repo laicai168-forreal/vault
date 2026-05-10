@@ -29,9 +29,13 @@ export default function NavBar() {
 	const { filterData: { keyword } } = useSelector((state: RootState) => state.filter);
 	const [searchParams, setSearchParams] = useSearchParams();
 	const [isDropDownOpened, setIsDropDownOpened] = useState(false);
+	const [isCarsDropDownOpened, setIsCarsDropDownOpened] = useState(false);
 	const isAdmin = currentUser?.role === 'admin';
 	const dropDownPanelRef = useClickOutside<HTMLDivElement>(() => {
 		setIsDropDownOpened(false);
+	});
+	const carsDropDownRef = useClickOutside<HTMLDivElement>(() => {
+		setIsCarsDropDownOpened(false);
 	});
 
 	const handleSearchTextChange = (keyword: string) => {
@@ -74,14 +78,45 @@ export default function NavBar() {
 				</Link>
 			</div>
 			<div className="nav-page-options">
-				<Link to="/collection_list" className="nav-option">My Collections</Link>
-				<Link to="/cars" className="nav-option">Cars</Link>
-				<Link to="/brands" className="nav-option">Brands</Link>
-				<Link to="/messages" className="nav-option nav-messages-link">
-					Messages
-					{!!totalUnreadCount && <span className="nav-message-badge">{totalUnreadCount}</span>}
-				</Link>
-				<Link to="/settings" className="nav-option">Settings</Link>
+				<div className="nav-inline-drop-down" ref={carsDropDownRef}>
+					<button className="nav-option nav-button" onClick={() => setIsCarsDropDownOpened(!isCarsDropDownOpened)}>
+						Cars
+						<FaChevronDown size={10} />
+					</button>
+					<div className={`drop-down-panel nav-inline-panel${isCarsDropDownOpened ? '' : ' drop-down-panel-closed'}`}>
+						{
+							isCarsDropDownOpened &&
+							<div>
+								<ul>
+									<li>
+										<button
+											className="drop-down-button"
+											onClick={() => {
+												setIsCarsDropDownOpened(false);
+												navigate('/cars');
+											}}
+										>
+											All Cars
+										</button>
+									</li>
+									<li>
+										<button
+											className="drop-down-button"
+											onClick={() => {
+												setIsCarsDropDownOpened(false);
+												navigate('/brands');
+											}}
+										>
+											All Brands
+										</button>
+									</li>
+								</ul>
+							</div>
+						}
+					</div>
+				</div>
+				<Link to="/showroom" className="nav-option">Showroom</Link>
+				<Link to="/marketplace" className="nav-option">Marketplace</Link>
 
 				{/* <Link to="/login" className="hover:text-blue-400">Login</Link> */}
 			</div>
@@ -147,8 +182,39 @@ export default function NavBar() {
 										isAuthenticated &&
 										<button
 											className="drop-down-button"
+											onClick={() => handleDropDownButtonClick(() => navigate('/collection_list'))}>
+											My Collections
+										</button>
+									}
+								</li>
+								<li>
+									{
+										isAuthenticated &&
+										<button
+											className="drop-down-button nav-drop-down-button-inline"
 											onClick={() => handleDropDownButtonClick(() => navigate('/messages'))}>
 												Messages
+												{!!totalUnreadCount && <span className="nav-message-badge">{totalUnreadCount}</span>}
+											</button>
+										}
+									</li>
+									<li>
+										{
+											isAuthenticated &&
+											<button
+												className="drop-down-button"
+												onClick={() => handleDropDownButtonClick(() => navigate('/orders'))}>
+												Order History
+											</button>
+										}
+									</li>
+									<li>
+										{
+											isAuthenticated &&
+											<button
+											className="drop-down-button"
+											onClick={() => handleDropDownButtonClick(() => navigate('/showroom/create'))}>
+												Create Showroom Post
 											</button>
 										}
 									</li>
@@ -159,6 +225,16 @@ export default function NavBar() {
 											className="drop-down-button"
 											onClick={() => handleDropDownButtonClick(() => navigate('/account'))}>
 												My Profile
+											</button>
+										}
+									</li>
+									<li>
+										{
+											isAuthenticated &&
+											<button
+											className="drop-down-button"
+											onClick={() => handleDropDownButtonClick(() => navigate('/settings'))}>
+												Settings
 											</button>
 										}
 									</li>

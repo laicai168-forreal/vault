@@ -8,9 +8,11 @@ import {
     DirectConversationListResponse,
     FollowStatus,
     MessageSocketTicketResponse,
+    OrderHistoryResponse,
     ProfileImageUploadResponse,
     PublicUserConnectionListResponse,
     PublicUserProfileResponse,
+    PublicUserReviewListResponse,
     UpdateUserProfilePayload,
     UserProfile
 } from '../types/User';
@@ -148,6 +150,17 @@ export const getPublicUserProfile = async (
     return response.data;
 };
 
+export const getPublicUserReviews = async (
+    userId: string,
+    params?: { limit?: number; offset?: number }
+): Promise<PublicUserReviewListResponse> => {
+    const response = await api.get(`/profiles/${userId}/reviews`, {
+        params,
+    });
+
+    return response.data;
+};
+
 export const getFollowStatus = async (
     userId: string,
     idToken?: string
@@ -249,10 +262,87 @@ export const markDirectConversationRead = async (
     return response.data;
 };
 
+export const getShowroomTransactionConversation = async (
+    postId: string,
+    userId: string,
+    params?: { limit?: number; before?: string },
+    idToken?: string,
+): Promise<DirectConversationResponse> => {
+    const response = await api.get(`/users/messages/showroom/${postId}/${userId}`, {
+        params,
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const sendShowroomTransactionMessage = async (
+    postId: string,
+    userId: string,
+    payload: { text: string },
+    idToken?: string,
+): Promise<DirectConversationResponse> => {
+    const response = await api.post(`/users/messages/showroom/${postId}/${userId}`, payload, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const markShowroomTransactionRead = async (
+    postId: string,
+    userId: string,
+    idToken?: string,
+): Promise<{ message: string }> => {
+    const response = await api.post(`/users/messages/showroom/${postId}/${userId}/read`, undefined, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const updateShowroomTransactionConversationStatus = async (
+    postId: string,
+    userId: string,
+    payload: { transactionStatus: 'available' | 'pending' | 'sold' },
+    idToken?: string,
+): Promise<DirectConversationResponse> => {
+    const response = await api.post(`/users/messages/showroom/${postId}/${userId}/status`, payload, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const createShowroomTransactionReview = async (
+    postId: string,
+    userId: string,
+    payload: { rating: number; comment: string },
+    idToken?: string,
+): Promise<DirectConversationResponse> => {
+    const response = await api.post(`/users/messages/showroom/${postId}/${userId}/review`, payload, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
 export const createMessageSocketTicket = async (
     idToken?: string
 ): Promise<MessageSocketTicketResponse> => {
     const response = await api.post('/users/messages/socket-ticket', undefined, {
+        headers: getBearerAuthHeaders(idToken),
+    });
+
+    return response.data;
+};
+
+export const listOrderHistory = async (
+    params?: { role?: 'selling' | 'buying'; limit?: number; offset?: number },
+    idToken?: string,
+): Promise<OrderHistoryResponse> => {
+    const response = await api.get('/users/orders/history', {
+        params,
         headers: getBearerAuthHeaders(idToken),
     });
 

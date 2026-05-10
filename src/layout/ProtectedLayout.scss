@@ -22,3 +22,26 @@
 	/* Optional: ensures background colors cover the full height if content is short */
 	background-color: var(--color-background);
 }
+
+.app-footer {
+	padding: 1.25rem 1.5rem 1.5rem;
+	border-top: 1px solid rgba(255, 255, 255, 0.18);
+	background: var(--color-primary);
+	color: rgba(255, 255, 255, 0.9);
+	font-size: 0.9rem;
+	text-align: center;
+
+	p {
+		margin: 0;
+		line-height: 1.6;
+	}
+
+	a {
+		color: inherit;
+		text-decoration: none;
+	}
+
+	a:hover {
+		text-decoration: underline;
+	}
+}

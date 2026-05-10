@@ -1,13 +1,13 @@
 import "./UserHome.scss";
 
-import { Pagination } from "@mui/material";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 import defaultAvatar from "../../../assets/images/default-avatar.jpg";
 import defaultItemImage from "../../../assets/images/default_item_image.jpg";
 import { blockUser, getFollowStatus, getPublicUserProfile, followUser, unblockUser, unfollowUser } from "../../../api/userApi";
+import { listShowroomPosts } from "../../../api/showroomApi";
 import CButton from "../../../components/common/CButton";
 import CContainer from "../../../components/common/CContainer";
 import CImage from "../../../components/common/CImage";
@@ -16,31 +16,26 @@ import { BRAND_NAME } from "../../../constants/brand";
 import { useAuthAction } from "../../../hooks/useAuthAction";
 import { RootState } from "../../../store/store";
 import { PublicUserCollectionSummary, PublicUserProfileResponse, FollowStatus } from "../../../types/User";
+import { ShowroomPost } from "../../../types/Showroom";
 import { getCarCfnUrlByS3Url } from "../../../utils/carsUtil";
 
-const PAGE_SIZE = 12;
+const COLLECTION_OVERVIEW_LIMIT = 6;
+const POST_OVERVIEW_LIMIT = 4;
 
 const UserHome = () => {
     const { userId } = useParams();
     const navigate = useNavigate();
     const { currentUser } = useSelector((state: RootState) => state.user);
-    const [page, setPage] = useState(1);
     const [profile, setProfile] = useState<PublicUserProfileResponse | null>(null);
+    const [posts, setPosts] = useState<ShowroomPost[]>([]);
     const [followStatus, setFollowStatus] = useState<FollowStatus | null>(null);
     const [loading, setLoading] = useState(true);
+    const [loadingPosts, setLoadingPosts] = useState(true);
     const [followLoading, setFollowLoading] = useState(false);
     const [blockLoading, setBlockLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     const isOwnProfile = !!userId && !!currentUser?.id && currentUser.id === userId;
-    const totalPages = useMemo(() => {
-        const total = profile?.collections?.total || 0;
-        return Math.max(1, Math.ceil(total / PAGE_SIZE));
-    }, [profile]);
-
-    useEffect(() => {
-        setPage(1);
-    }, [userId]);
 
     const loadProfile = useCallback(async () => {
         if (!userId) return;
@@ -50,8 +45,8 @@ const UserHome = () => {
 
         try {
             const nextProfile = await getPublicUserProfile(userId, {
-                limit: PAGE_SIZE,
-                offset: (page - 1) * PAGE_SIZE,
+                limit: COLLECTION_OVERVIEW_LIMIT,
+                offset: 0,
             });
             setProfile(nextProfile);
         } catch (loadError: any) {
@@ -59,11 +54,41 @@ const UserHome = () => {
         } finally {
             setLoading(false);
         }
-    }, [page, userId]);
+    }, [userId]);
 
     useEffect(() => {
         loadProfile();
     }, [loadProfile]);
+
+    useEffect(() => {
+        if (!userId) return;
+
+        let mounted = true;
+        setLoadingPosts(true);
+
+        listShowroomPosts({
+            userId,
+            limit: POST_OVERVIEW_LIMIT,
+            offset: 0,
+        })
+            .then((response) => {
+                if (!mounted) return;
+                setPosts(response.items || []);
+            })
+            .catch((loadError: any) => {
+                if (!mounted) return;
+                setError(loadError?.response?.data?.detail || loadError?.message || "Failed to load collector posts.");
+            })
+            .finally(() => {
+                if (mounted) {
+                    setLoadingPosts(false);
+                }
+            });
+
+        return () => {
+            mounted = false;
+        };
+    }, [userId]);
 
     useEffect(() => {
         if (!userId || !currentUser?.id || isOwnProfile) {
@@ -181,6 +206,33 @@ const UserHome = () => {
         </button>
     );
 
+    const renderPostCard = (post: ShowroomPost) => (
+        <button
+            type="button"
+            key={post.id}
+            className="user-home-post-card"
+            onClick={() => navigate(`/showroom/${post.id}`)}
+        >
+            <div className="user-home-post-image-frame">
+                <CImage
+                    className="user-home-post-image"
+                    src={post.images?.[0]?.imageUrl || defaultItemImage}
+                    defaultImage={defaultItemImage}
+                    alt={post.title || "Showroom post"}
+                    objectFit="cover"
+                />
+            </div>
+            <div className="user-home-post-copy">
+                <span className={`user-home-post-type ${post.post_type}`}>{post.post_type === "selling" ? "Selling" : "Display"}</span>
+                <strong>{post.title || "Untitled post"}</strong>
+                <span>{post.like_count || 0} likes · {post.comment_count || 0} comments</span>
+            </div>
+        </button>
+    );
+
+    const reviewSummary = profile?.reviews?.summary;
+    const reviewItems = profile?.reviews?.items || [];
+
     return (
         <CContainer className="user-home-page">
             {error && <div className="user-home-alert error">{error}</div>}
@@ -260,6 +312,16 @@ const UserHome = () => {
                             <strong>{loading ? "..." : profile?.stats.followingCount || 0}</strong>
                             <span>Following</span>
                         </button>
+                        <div>
+                            <strong>
+                                {loading
+                                    ? "..."
+                                    : reviewSummary?.averageRating
+                                        ? reviewSummary.averageRating.toFixed(1)
+                                        : "—"}
+                            </strong>
+                            <span>Rating</span>
+                        </div>
                     </div>
 
                     {!isOwnProfile && (
@@ -292,9 +354,11 @@ const UserHome = () => {
             <section className="user-home-collections-panel">
                 <div className="user-home-section-header">
                     <div>
-                        <h2>Collection</h2>
-                        <p>Public-facing collection overview for this collector. Trading activity and buyer feedback can layer in here later.</p>
+                        <h2>Collections</h2>
                     </div>
+                    <CButton theme="outline-primary" size="small" onClick={() => navigate(`/users/${userId}/collections`)}>
+                        View All Collection
+                    </CButton>
                 </div>
 
                 {loading ? (
@@ -318,19 +382,99 @@ const UserHome = () => {
                                 No collection entries are visible for this collector yet.
                             </div>
                         )}
+                    </>
+                )}
+            </section>
 
-                        {totalPages > 1 && (
-                            <div className="user-home-pagination">
-                                <Pagination
-                                    count={totalPages}
-                                    page={page}
-                                    onChange={(_, nextPage) => setPage(nextPage)}
-                                    variant="outlined"
-                                    shape="rounded"
-                                />
+            <section className="user-home-posts-panel">
+                <div className="user-home-section-header">
+                    <div>
+                        <h2>Posts</h2>
+                    </div>
+                    <CButton theme="outline-primary" size="small" onClick={() => navigate(`/users/${userId}/posts`)}>
+                        View All Posts
+                    </CButton>
+                </div>
+
+                {loadingPosts ? (
+                    <div className="user-home-post-grid">
+                        {Array.from({ length: 4 }).map((_, index) => (
+                            <div key={`user-home-post-skeleton-${index}`} className="user-home-post-card user-home-collection-card-skeleton">
+                                <CSkeleton className="user-home-collection-skeleton-image" />
+                                <CSkeleton variant="text" className="user-home-collection-skeleton-line" />
+                                <CSkeleton variant="text" className="user-home-collection-skeleton-line short" />
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <>
+                        <div className="user-home-post-grid">
+                            {posts.map(renderPostCard)}
+                        </div>
+
+                        {!posts.length && (
+                            <div className="user-home-empty">
+                                No showroom posts are visible for this collector yet.
                             </div>
                         )}
                     </>
+                )}
+            </section>
+
+            <section className="user-home-posts-panel">
+                <div className="user-home-section-header">
+                    <div>
+                        <h2>Reviews</h2>
+                    </div>
+                    <CButton theme="outline-primary" size="small" onClick={() => navigate(`/users/${userId}/reviews?page=1`)}>
+                        View All Reviews
+                    </CButton>
+                </div>
+
+                {loading ? (
+                    <div className="user-home-review-list">
+                        {Array.from({ length: 2 }).map((_, index) => (
+                            <div key={`user-home-review-skeleton-${index}`} className="user-home-review-card user-home-collection-card-skeleton">
+                                <CSkeleton variant="text" className="user-home-collection-skeleton-line" />
+                                <CSkeleton variant="text" className="user-home-collection-skeleton-line short" />
+                                <CSkeleton variant="text" className="user-home-collection-skeleton-line" />
+                            </div>
+                        ))}
+                    </div>
+                ) : reviewItems.length ? (
+                    <div className="user-home-review-list">
+                        {reviewItems.map((review) => (
+                            <div key={review.id} className="user-home-review-card">
+                                <div className="user-home-review-header">
+                                    <div className="user-home-reviewer">
+                                        <CImage
+                                            className="user-home-reviewer-avatar"
+                                            src={review.reviewer?.profile_image_url || ""}
+                                            defaultImage={defaultAvatar}
+                                            alt={review.reviewer?.username ? `${review.reviewer.username} profile` : "Reviewer profile"}
+                                            objectFit="cover"
+                                        />
+                                        <div className="user-home-review-copy">
+                                            <strong>{review.reviewer?.username || "Collector"}</strong>
+                                            <span>{review.rating}/5</span>
+                                        </div>
+                                    </div>
+                                    <button
+                                        type="button"
+                                        className="user-home-review-post-link"
+                                        onClick={() => navigate(`/showroom/${review.showroom_post?.id}`)}
+                                    >
+                                        {review.showroom_post?.title || "View post"}
+                                    </button>
+                                </div>
+                                <p>{review.comment}</p>
+                            </div>
+                        ))}
+                    </div>
+                ) : (
+                    <div className="user-home-empty">
+                        No reviews yet.
+                    </div>
                 )}
             </section>
         </CContainer>

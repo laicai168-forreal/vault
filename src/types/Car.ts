@@ -8,6 +8,7 @@ export interface Car {
     }[],
     product_url: string,
     source_url?: string,
+    is_visible?: boolean,
     page_id: string,
     brand: string,
     brand_id?: string,

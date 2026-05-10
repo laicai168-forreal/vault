@@ -28,6 +28,10 @@ export default function ProtectedLayout() {
 			<main className="content-container p-4">
 				<Outlet />
 			</main>
+			<footer className="app-footer">
+				<p>Created by diecast fan</p>
+				<p>Contact: <a href="mailto:ccbfl168@gmail.com">ccbfl168@gmail.com</a></p>
+			</footer>
 			<MessagingLauncher />
 		</div>
 	);
