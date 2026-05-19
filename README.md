@@ -1,69 +1,84 @@
-# Getting Started with Create React App
+# Malo Frontend Monorepo
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+This repo now uses a small app-based structure:
 
-## Available Scripts
+```text
+malo/
+  apps/
+    web/
+    mobile/
+  docs/
+```
 
-In the project directory, you can run:
+## Current Apps
 
-### `npm start`
+- `apps/web`
+  - the existing Create React App frontend
+- `apps/mobile`
+  - placeholder folder for the future Expo client
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in the browser.
+## Web App Commands
 
-The page will reload if you make edits.\
-You will also see any lint errors in the console.
+From the repo root:
 
-### `npm test`
+```bash
+npm run dev:web
+npm run build:web
+npm run test:web
+```
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Or directly from the web app folder:
 
-### `npm run build`
+```bash
+cd apps/web
+npm start
+npm run build
+npm test
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Mobile App Commands
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+From the repo root:
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+```bash
+npm run dev:mobile
+npm run ios
+npm run android
+```
 
-### `npm run eject`
+Or directly from the mobile app folder:
 
-**Note: this is a one-way operation. Once you `eject`, you can’t go back!**
+```bash
+cd apps/mobile
+npm start
+npm run ios
+npm run android
+```
 
-If you aren’t satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+## Environment
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you’re on your own.
+The web app environment file now lives at:
 
-You don’t have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn’t feel obligated to use this feature. However we understand that this tool wouldn’t be useful if you couldn’t customize it when you are ready for it.
-
-## Learn More
-
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
-
-To learn React, check out the [React documentation](https://reactjs.org/).
+```text
+apps/web/.env
+```
 
 ## Backend Integration
 
-This frontend currently talks to five backend surfaces:
+The web app currently talks to several backend surfaces:
 
 - `GET /cars` for the car list and car detail
 - `GET|POST|DELETE /collections` for the user collection
 - `POST|DELETE /likes` for likes
 - `POST /crawl_*` and `POST /add` for crawler/admin helpers
 - `GET /poll-crawler-logs` for crawler logs
+- `/users/*`, `/showroom/*`, and messaging/order history APIs from the user backend
 
-The sibling backend in [../LaicaiApi](/Users/zhuodiao/workplace/LaicaiApi) already has matching route groups:
+The sibling backend repo is:
 
-- authenticated cars and profile API in `lib/contructs/apis/UserFastApiConstruct.ts`
-- `collections` and `likes` HTTP API in `lib/contructs/apis/CollectionRoutes.ts`
-- crawler helper APIs in `lib/contructs/apis/CrawlerApiConstruct.ts`
-- additional data helper API in `lib/contructs/apis/AdditionalDataHelperApiConstruct.ts`
-- crawler log polling API in `lib/contructs/apis/CrawlerLoggingConstruct.ts`
+- [LaicaiApi](/Users/zhuodiao/workplace/LaicaiApi)
 
-To point this frontend at your own backend deployment, set these variables in `.env`:
+To point the web app at your own backend deployment, set these variables in `apps/web/.env`:
 
 ```env
 REACT_APP_COLLECTION_API_BASE_URL=http://localhost:4001
@@ -78,4 +93,3 @@ Notes:
 - `REACT_APP_COLLECTION_API_BASE_URL` must point to an API that accepts `Authorization: Bearer <cognito-access-token>`.
 - `REACT_APP_USER_API_BASE_URL` must point to a deployed backend that serves both `/users/*` and `/cars` and uses the same Cognito user pool and app client as the frontend.
 - If you want a single local backend origin instead of multiple URLs, keep the same routes and set the relevant variables to the same base URL.
-- If your local backend uses different paths or auth, update the API files under [src/api](/Users/zhuodiao/workplace/malo/src/api) to match.

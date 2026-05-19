@@ -1,31 +1,22 @@
-# Mobile App Placeholder
+# Malo Mobile
 
-This folder is reserved for the future Expo-based mobile client.
+This folder contains the initial Expo scaffold for the future mobile client.
 
-Current plan:
+Current commands from the repo root:
 
-- same repo as the web app
-- reuse the existing backend APIs
-- build iOS first, then Android
-- keep product behavior aligned with the web app
+- `npm run dev:mobile`
+- `npm run ios`
+- `npm run android`
 
-See the full plan in:
+Current commands from this folder:
 
-- [/Users/zhuodiao/workplace/malo/docs/mobile-client-plan.md](/Users/zhuodiao/workplace/malo/docs/mobile-client-plan.md)
+- `npm start`
+- `npm run ios`
+- `npm run android`
 
-Recommended future structure inside this folder:
+Notes:
 
-```text
-apps/mobile/
-  app/
-  src/
-  assets/
-  package.json
-  app.json
-```
-
-Recommended framework:
-
-- Expo
-- TypeScript
-- React Navigation
+- this app is intentionally minimal right now
+- it is expected to reuse the existing Malo backend APIs
+- product direction remains aligned with the web app
+- marketplace and transaction UX should follow the image-first, practical feel inspired by Xianyu
