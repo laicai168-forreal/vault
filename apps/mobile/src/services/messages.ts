@@ -2,6 +2,7 @@ import { apiConfig } from "../config/api";
 import {
   MobileDirectConversationListResponse,
   MobileDirectConversationResponse,
+  MobileMessageSocketTicketResponse,
 } from "../types/user";
 import { readStoredSession } from "./sessionStorage";
 
@@ -26,6 +27,20 @@ export async function fetchMobileConversations(): Promise<MobileDirectConversati
   if (!response.ok) {
     const detail = await response.text();
     throw new Error(detail || "Failed to load messages.");
+  }
+
+  return response.json();
+}
+
+export async function createMobileMessageSocketTicket(): Promise<MobileMessageSocketTicketResponse> {
+  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/messages/socket-ticket`, {
+    method: "POST",
+    headers: await getAuthorizedHeaders(),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to open realtime messaging.");
   }
 
   return response.json();

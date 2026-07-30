@@ -1,6 +1,7 @@
 import { apiConfig } from "../config/api";
 import {
   MobileCarChangeRequestDetail,
+  MobileCarChangeRequestImageUploadResponse,
   MobileCarChangeRequestItem,
   MobileCarChangeRequestPayload,
   MobileCarChangeRequestSummary,
@@ -71,6 +72,24 @@ export async function submitMobileCarChangeRequest(
   if (!response.ok) {
     const detail = await response.text();
     throw new Error(detail || "Failed to submit this suggestion.");
+  }
+
+  return response.json();
+}
+
+export async function createMobileCarChangeRequestImageUpload(payload: {
+  fileName: string;
+  contentType: string;
+}): Promise<MobileCarChangeRequestImageUploadResponse> {
+  const response = await fetch(`${apiConfig.userApiBaseUrl}/car-change-requests/images/upload`, {
+    method: "POST",
+    headers: await getAuthorizedHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to prepare suggestion image upload.");
   }
 
   return response.json();

@@ -12,6 +12,7 @@ export type UserProfile = {
 };
 
 export type UpdateUserProfilePayload = {
+    username?: string | null;
     bio?: string | null;
     address?: string | null;
     age?: number | null;

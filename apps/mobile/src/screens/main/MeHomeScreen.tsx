@@ -32,10 +32,19 @@ const POST_PREVIEW_LIMIT = 4;
 type MeHomeScreenProps = {
   onLogout: () => void;
   onOpenCollections?: () => void;
+  onOpenLiked?: () => void;
+  onOpenFollowers?: () => void;
+  onOpenFollowing?: () => void;
   onOpenPosts?: () => void;
   onOpenOrders?: () => void;
   onOpenReviews?: () => void;
   onOpenSettings?: () => void;
+};
+
+type QuickStatItem = {
+  label: "Collections" | "Followers" | "Following" | "Reviews";
+  value: number;
+  onPress?: () => void;
 };
 
 function formatSince(dateValue?: string | null) {
@@ -75,6 +84,9 @@ function getInitial(value?: string | null) {
 export function MeHomeScreen({
   onLogout,
   onOpenCollections,
+  onOpenLiked,
+  onOpenFollowers,
+  onOpenFollowing,
   onOpenPosts,
   onOpenOrders,
   onOpenReviews,
@@ -158,26 +170,39 @@ export function MeHomeScreen({
   const reviewSummary = profile?.reviews?.summary;
   const reviewItems = profile?.reviews?.items || [];
 
-  const quickStats = useMemo(
+  const quickStats = useMemo<QuickStatItem[]>(
     () => [
       {
         label: "Collections",
         value: profile?.stats.collectionsCount || 0,
+        onPress: onOpenCollections,
       },
       {
         label: "Followers",
         value: profile?.stats.followersCount || 0,
+        onPress: onOpenFollowers,
       },
       {
         label: "Following",
         value: profile?.stats.followingCount || 0,
+        onPress: onOpenFollowing,
       },
       {
         label: "Reviews",
         value: reviewSummary?.totalReviews || 0,
+        onPress: onOpenReviews,
       },
     ],
-    [profile?.stats.collectionsCount, profile?.stats.followersCount, profile?.stats.followingCount, reviewSummary?.totalReviews]
+    [
+      onOpenCollections,
+      onOpenFollowers,
+      onOpenFollowing,
+      onOpenReviews,
+      profile?.stats.collectionsCount,
+      profile?.stats.followersCount,
+      profile?.stats.followingCount,
+      reviewSummary?.totalReviews,
+    ]
   );
 
   const hubTiles = [
@@ -224,9 +249,17 @@ export function MeHomeScreen({
       iconColor: "#cf8d16",
     },
     {
+      key: "liked",
+      label: "Liked",
+      value: "Saved",
+      icon: "heart-outline" as const,
+      tint: "#ffe6ea",
+      iconColor: "#d7596b",
+    },
+    {
       key: "settings",
       label: "Settings",
-      value: "Soon",
+      value: "Manage",
       icon: "settings-outline" as const,
       tint: "#f0f0f0",
       iconColor: colors.textMuted,
@@ -283,10 +316,15 @@ export function MeHomeScreen({
 
         <View style={styles.statsRow}>
           {quickStats.map((item) => (
-            <View key={item.label} style={styles.statCell}>
+            <Pressable
+              key={item.label}
+              style={styles.statCell}
+              onPress={item.onPress}
+              disabled={!item.onPress}
+            >
               <Text style={styles.statValue}>{item.value}</Text>
               <Text style={styles.statLabel}>{item.label}</Text>
-            </View>
+            </Pressable>
           ))}
         </View>
       </View>
@@ -304,6 +342,8 @@ export function MeHomeScreen({
               onPress={() =>
                 tile.key === "collections"
                   ? onOpenCollections?.()
+                  : tile.key === "liked"
+                    ? onOpenLiked?.()
                   : tile.key === "posts"
                     ? onOpenPosts?.()
                     : tile.key === "selling" || tile.key === "Buying"

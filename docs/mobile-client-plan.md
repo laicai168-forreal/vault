@@ -276,8 +276,8 @@ Recommended next migration order after Cars:
      - showroom transaction conversation context
      - seller-side transaction status updates from chat
      - sold transaction review flow inside mobile chat
-   - still pending:
      - websocket live updates
+   - still pending:
      - launcher / unread badge polish
      - dedicated order-history-to-chat handoff polish
 3. `Showroom`
@@ -300,22 +300,20 @@ Recommended next migration order after Cars:
      - display vs selling post type
      - title / description / tags
      - image upload
+     - image ordering
+     - edit post
      - linked car search and selection
       - selling price / currency / condition / location / shipping toggle
       - real publish call to the showroom backend
-   - still pending:
-     - image ordering
-     - edit post
 
 ### Shared Web + Mobile Tech Debt
 
-- `Own` / `Like` still use the older collection and likes lambda surface (`/collections`, `/likes`) instead of the newer unified FastAPI backend style used by other product areas
-- mobile now works against that same legacy surface so behavior stays aligned with web
-- the proper cleanup should be done once for both platforms together:
-  - migrate collection and like actions to the unified backend API
-  - update web client calls
-  - update mobile client calls
-  - retire the old separate lambda dependency after parity is confirmed
+- [x] Move collection / like mutations and collection reads onto the unified FastAPI backend surface
+  - `POST/GET/DELETE /collections` and `POST/DELETE /likes` are now intended to live on the main backend lambda
+  - web and mobile now share that same API surface instead of relying on a separate isolated collection lambda path
+- [x] Add a dedicated liked-cars read endpoint
+  - `GET /likes` now lives on the unified FastAPI backend surface
+  - the mobile liked page now uses that direct likes-list read instead of an authenticated cars-catalog scan
 
 - push notifications
 - image upload polish for mobile
@@ -329,58 +327,86 @@ This phase merges the next mobile product improvements that came up during hands
 
 ### Me Enhancements
 
-- [ ] Make top hero stats actionable
+- [x] Make top hero stats actionable
   - [x] `Collections` destination page exists
-  - [ ] wire `Collections` stat tap to the full collections page
-  - [ ] add followers list page and wire `Followers`
-  - [ ] add following list page and wire `Following`
+  - [x] wire `Collections` stat tap to the full collections page
+  - [x] add followers list page and wire `Followers`
+  - [x] add following list page and wire `Following`
   - [x] `Reviews` destination page exists
-  - [ ] wire `Reviews` stat tap to the full reviews page
+  - [x] wire `Reviews` stat tap to the full reviews page
 - [ ] Make `My Hub` feel more operational
   - [x] `Order History` already uses a horizontal row-list layout
   - [ ] align hub tab styling with the showroom tab treatment as a reusable universal tab style
 - [ ] Expand `Collections`
   - [x] dedicated collections page exists
-  - [ ] add list mode using the same universal order-history row style
-  - [ ] let collection entries deep-link into collection management
-  - [ ] build the missing mobile collection-management screen
-  - [ ] add filtering to collections page
-- [ ] Add a mobile `Liked` list page
-  - this is also a broader cross-platform product enhancement because web does not have it yet
-- [ ] Remove `Soon` from the `Settings` hub tile and make the experience feel final
+  - [x] add list mode using the same universal order-history row style
+  - [x] let collection entries deep-link into collection management
+  - [x] build the missing mobile collection-management screen
+  - [x] add filtering to collections page
+- [x] Add a mobile `Liked` list page
+  - it now uses the dedicated `GET /likes` endpoint on the unified backend surface
+  - this remains a broader cross-platform enhancement because web does not have a dedicated liked page yet
+- [x] Remove `Soon` from the `Settings` hub tile and make the experience feel final
+- [x] Add `Follow / Unfollow` to mobile public profiles
+  - currently implemented as the first-pass social action on the public profile header
 
 ### Message Enhancements
 
-- [ ] Add unread / new-message red indicator on the bottom-bar `Messages` tab
-- [ ] Finish the larger realtime push
-  - [ ] websocket live updates
-  - [ ] unread count polish
+- [x] Add unread / new-message red indicator on the bottom-bar `Messages` tab
+- [x] Finish the larger realtime push
+  - [x] websocket live updates
+  - [x] unread count polish
+- [x] Refine message timestamp presentation
+  - [x] move time info onto its own row instead of trailing every bubble
+  - [x] do not show time for every single message by default
+  - [x] only show inline time separators when there has been a meaningful gap between messages
+  - [x] allow tapping a message bubble to reveal the exact timestamp for that message
 
 ### Settings Enhancements
 
-- [ ] Allow profile image change on mobile
-  - API already exists
-- [ ] Allow user display name change
-  - this is also missing in web and should be treated as a broader product improvement
-- [ ] If email / phone are not editable, visually grey them out
-- [ ] Remove `age` from settings/profile editing
-- [ ] Rename notification setting to `Mute Notifications`
-- [ ] Improve address entry
-  - preferred direction is a Google Maps / place-helper flow
-  - API key can be supplied later when implementation starts
+- [x] Allow profile image change on mobile
+  - it now uses the same signed-upload + confirm flow as web
+- [x] Allow user display name change
+  - this is now wired through the shared backend update path for both mobile and web account editing
+- [x] If email / phone are not editable, visually grey them out
+- [x] Remove `age` from settings/profile editing
+- [x] Rename notification setting to `Mute Notifications`
+- [x] Improve address entry
+  - mobile settings now includes a guided address-helper sheet for country, region, city, and postal/ZIP composition
+  - region selection now uses a searchable picker with full Canada + U.S. coverage
+  - Google Maps / place suggestions can still be layered on later if we want a richer search-backed flow
+  - deferred note: we still want a real Google-style address autocomplete component in a later phase instead of stopping at the helper forever
 
 ### Cars Enhancements
 
-- [ ] Let `Correct Info` support image suggestions on mobile too
-  - web already supports a richer suggestion flow, so mobile should catch up
-- [ ] Improve filters
-  - [ ] fix order-by-release-time behavior
-  - [ ] add `show my collections only`
+- [x] Let `Correct Info` support image suggestions on mobile too
+  - mobile now uses the same signed-upload review-image flow as web suggestions
+- [x] Improve filters
+  - [x] fix order-by-release-time behavior
+  - [x] add `show my collections only`
 - [ ] Improve search
   - [x] search already exists in Cars
   - [ ] make Cars search stronger
   - [ ] keep search present in both Cars and Showroom
   - [ ] support mixed-result search direction where cars and showroom posts can both appear when appropriate
+
+## Phase 2 / Post-Release Backlog
+
+These are intentionally deferred items that can wait until after the initial release push. They are either broader product-scope expansions, require more infrastructure, or are not necessary to get the first public mobile release out well.
+
+### Remaining Pre-Release Deferrals
+
+- [ ] Make `My Hub` feel more operational
+  - [x] `Order History` already uses a horizontal row-list layout
+  - [ ] align hub tab styling with the showroom tab treatment as a reusable universal tab style
+- [ ] Improve search
+  - [x] search already exists in Cars
+  - [ ] make Cars search stronger
+  - [ ] keep search present in both Cars and Showroom
+  - [ ] support mixed-result search direction where cars and showroom posts can both appear when appropriate
+- [ ] Upgrade address entry from helper to a true Google-style autocomplete component
+  - current helper is acceptable for release
+  - richer place-search can wait for the next phase and API-key setup
 
 ### Showroom Enhancements
 

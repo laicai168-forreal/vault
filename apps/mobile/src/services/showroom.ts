@@ -110,6 +110,24 @@ export async function createMobileShowroomPost(
   return response.json();
 }
 
+export async function updateMobileShowroomPost(
+  postId: string,
+  payload: MobileCreateShowroomPostPayload
+): Promise<MobileShowroomPost> {
+  const response = await fetch(`${apiConfig.userApiBaseUrl}/showroom/${postId}`, {
+    method: "PUT",
+    headers: await getAuthorizedHeaders(),
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to update showroom post.");
+  }
+
+  return response.json();
+}
+
 export async function createMobileShowroomImageUpload(payload: {
   fileName: string;
   contentType: string;

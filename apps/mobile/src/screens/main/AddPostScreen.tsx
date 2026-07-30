@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -20,12 +20,20 @@ import { fetchMobileCars, getMobileCarImageUrl } from "../../services/carCatalog
 import {
   createMobileShowroomImageUpload,
   createMobileShowroomPost,
+  fetchMobileShowroomPost,
+  updateMobileShowroomPost,
 } from "../../services/showroom";
 import { colors } from "../../theme/colors";
 import { MobileCar } from "../../types/car";
+import {
+  MobileCreateShowroomPostPayload,
+  MobileShowroomPost,
+} from "../../types/showroom";
 
 type AddPostScreenProps = {
-  onCreated?: () => void;
+  postId?: string | null;
+  onBack?: () => void;
+  onSubmitted?: (post: MobileShowroomPost) => void;
 };
 
 type PendingImage = {
@@ -67,7 +75,18 @@ function getContentType(asset: ImagePicker.ImagePickerAsset) {
   return "image/jpeg";
 }
 
-export function AddPostScreen({ onCreated }: AddPostScreenProps) {
+function getObjectKeyFromUrl(value?: string) {
+  if (!value) return "";
+  try {
+    const parsed = new URL(value);
+    return parsed.pathname.replace(/^\/+/, "");
+  } catch {
+    return value.replace(/^\/+/, "");
+  }
+}
+
+export function AddPostScreen({ postId, onBack, onSubmitted }: AddPostScreenProps) {
+  const isEditing = !!postId;
   const [postType, setPostType] = useState<"display_only" | "selling">("display_only");
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
@@ -84,10 +103,77 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
   const [location, setLocation] = useState("");
   const [shippingSupported, setShippingSupported] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [loadingPost, setLoadingPost] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const normalizedTags = useMemo(() => parseTags(tags), [tags]);
   const isSelling = postType === "selling";
+
+  useEffect(() => {
+    if (!postId) {
+      resetForm();
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadPost = async () => {
+      setLoadingPost(true);
+      setErrorMessage(null);
+
+      try {
+        const post = await fetchMobileShowroomPost(postId);
+        if (cancelled) return;
+
+        setPostType(post.post_type);
+        setTitle(post.title || "");
+        setDescription(post.description || "");
+        setTags((post.tags || []).join(" "));
+        setPrice(
+          post.selling_details?.price !== undefined && post.selling_details?.price !== null
+            ? String(post.selling_details.price)
+            : ""
+        );
+        setCurrency(post.selling_details?.currency || "USD");
+        setCondition(post.selling_details?.condition || "");
+        setLocation(post.selling_details?.location || "");
+        setShippingSupported(
+          !!(post.selling_details?.shippingSupported ?? post.selling_details?.shipping_supported)
+        );
+        setLinkedCars((post.cars || []).map((car) => ({
+          id: car.id,
+          title: car.title || "",
+          brand: car.brand || "",
+          original_id: car.originalId || "",
+          images: car.images || [],
+        })));
+        setImages(
+          (post.images || [])
+            .slice()
+            .sort((a, b) => (a.sortOrder ?? 0) - (b.sortOrder ?? 0))
+            .map((image, index) => ({
+              objectKey: getObjectKeyFromUrl(image.imageUrl),
+              fileName: `Image ${index + 1}`,
+              fileUrl: image.imageUrl,
+              localUri: image.imageUrl,
+            }))
+        );
+      } catch (error: any) {
+        if (cancelled) return;
+        setErrorMessage(error?.message || "Failed to load this post for editing.");
+      } finally {
+        if (!cancelled) {
+          setLoadingPost(false);
+        }
+      }
+    };
+
+    void loadPost();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [postId]);
 
   const handleSearchCars = async () => {
     const keyword = carKeyword.trim();
@@ -206,6 +292,19 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
     setImages((current) => current.filter((image) => image.objectKey !== objectKey));
   };
 
+  const handleMoveImage = (fromIndex: number, toIndex: number) => {
+    if (toIndex < 0 || toIndex >= images.length || fromIndex === toIndex) {
+      return;
+    }
+
+    setImages((current) => {
+      const next = [...current];
+      const [moved] = next.splice(fromIndex, 1);
+      next.splice(toIndex, 0, moved);
+      return next;
+    });
+  };
+
   const resetForm = () => {
     setPostType("display_only");
     setTitle("");
@@ -245,7 +344,7 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
     setErrorMessage(null);
 
     try {
-      await createMobileShowroomPost({
+      const payload: MobileCreateShowroomPostPayload = {
         postType,
         title: trimmedTitle,
         description: trimmedDescription,
@@ -266,23 +365,41 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
               shippingSupported,
             }
           : null,
-      });
+      };
+
+      const savedPost =
+        isEditing && postId
+          ? await updateMobileShowroomPost(postId, payload)
+          : await createMobileShowroomPost(payload);
 
       Alert.alert(
-        "Post Created",
+        isEditing ? "Post Updated" : "Post Created",
         isSelling
-          ? "Your selling post is now live in Marketplace."
-          : "Your showroom post is now live."
+          ? isEditing
+            ? "Your selling post has been updated."
+            : "Your selling post is now live in Marketplace."
+          : isEditing
+            ? "Your showroom post has been updated."
+            : "Your showroom post is now live."
       );
 
       resetForm();
-      onCreated?.();
+      onSubmitted?.(savedPost);
     } catch (error: any) {
-      setErrorMessage(error?.message || "Failed to create this post.");
+      setErrorMessage(error?.message || `Failed to ${isEditing ? "update" : "create"} this post.`);
     } finally {
       setSaving(false);
     }
   };
+
+  if (loadingPost) {
+    return (
+      <View style={styles.centerState}>
+        <ActivityIndicator color={colors.secondary} />
+        <Text style={styles.centerCopy}>Loading post...</Text>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView
@@ -295,6 +412,12 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
+        {!!onBack && (
+          <Pressable style={styles.backRow} onPress={onBack}>
+            <Ionicons name="chevron-back" size={18} color={colors.text} />
+            <Text style={styles.backText}>Back</Text>
+          </Pressable>
+        )}
         <View style={styles.segmentRow}>
           <Pressable
             style={[styles.segmentButton, !isSelling && styles.segmentButtonActive]}
@@ -316,10 +439,18 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
 
         <View style={styles.headerBlock}>
           <Text style={styles.headerTitle}>
-            {isSelling ? "Create a selling post" : "Create a showroom post"}
+            {isEditing
+              ? isSelling
+                ? "Edit selling post"
+                : "Edit showroom post"
+              : isSelling
+                ? "Create a selling post"
+                : "Create a showroom post"}
           </Text>
           <Text style={styles.headerCopy}>
-            Start with the mobile posting flow first, then refine ordering and editing next.
+            {isEditing
+              ? "Update the post details, cover image order, and linked cars."
+              : "Start with the mobile posting flow first, then refine it further as the app grows."}
           </Text>
         </View>
 
@@ -403,9 +534,48 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
                   >
                     <Ionicons name="close-circle" size={22} color={colors.surface} />
                   </Pressable>
+                  <View style={styles.imageTileActions}>
+                    <Pressable
+                      style={[
+                        styles.imageTileActionButton,
+                        index === 0 && styles.imageTileActionButtonDisabled,
+                      ]}
+                      onPress={() => handleMoveImage(index, index - 1)}
+                      disabled={index === 0}
+                    >
+                      <Ionicons
+                        name="arrow-back"
+                        size={14}
+                        color={index === 0 ? "rgba(255,255,255,0.35)" : colors.surface}
+                      />
+                    </Pressable>
+                    <Pressable
+                      style={[
+                        styles.imageTileActionButton,
+                        index === images.length - 1 && styles.imageTileActionButtonDisabled,
+                      ]}
+                      onPress={() => handleMoveImage(index, index + 1)}
+                      disabled={index === images.length - 1}
+                    >
+                      <Ionicons
+                        name="arrow-forward"
+                        size={14}
+                        color={
+                          index === images.length - 1
+                            ? "rgba(255,255,255,0.35)"
+                            : colors.surface
+                        }
+                      />
+                    </Pressable>
+                  </View>
                 </View>
               ))}
             </View>
+          )}
+          {!!images.length && (
+            <Text style={styles.imageOrderingHint}>
+              Reorder images to change the cover. The first image is used as the post cover.
+            </Text>
           )}
 
           <Text style={styles.fieldLabel}>Linked Cars</Text>
@@ -544,7 +714,7 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
           <View style={styles.noteCard}>
             <Text style={styles.noteTitle}>Next mobile follow-up</Text>
             <Text style={styles.noteCopy}>
-              Image ordering and edit post are still the next mobile follow-up so this composer reaches fuller web parity.
+              Edit post is still the next mobile follow-up so this composer reaches fuller web parity.
             </Text>
           </View>
 
@@ -560,7 +730,11 @@ export function AddPostScreen({ onCreated }: AddPostScreenProps) {
               <ActivityIndicator color={colors.text} />
             ) : (
               <Text style={styles.submitButtonText}>
-                {isSelling ? "Publish Selling Post" : "Publish Showroom Post"}
+                {isEditing
+                  ? "Save Changes"
+                  : isSelling
+                    ? "Publish Selling Post"
+                    : "Publish Showroom Post"}
               </Text>
             )}
           </Pressable>
@@ -583,11 +757,35 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.surfaceMuted,
   },
+  centerState: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
+    paddingHorizontal: 28,
+    gap: 10,
+  },
+  centerCopy: {
+    color: colors.textMuted,
+    fontSize: 14,
+    lineHeight: 20,
+    textAlign: "center",
+  },
   content: {
     paddingHorizontal: 16,
     paddingTop: 12,
     paddingBottom: 132,
     gap: 12,
+  },
+  backRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 4,
+    alignSelf: "flex-start",
+  },
+  backText: {
+    color: colors.text,
+    fontSize: 14,
+    fontWeight: "600",
   },
   segmentRow: {
     flexDirection: "row",
@@ -736,6 +934,30 @@ const styles = StyleSheet.create({
     position: "absolute",
     top: 6,
     right: 6,
+  },
+  imageTileActions: {
+    position: "absolute",
+    left: 8,
+    right: 8,
+    top: 8,
+    flexDirection: "row",
+    justifyContent: "space-between",
+  },
+  imageTileActionButton: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "rgba(0, 0, 0, 0.5)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  imageTileActionButtonDisabled: {
+    backgroundColor: "rgba(0, 0, 0, 0.22)",
+  },
+  imageOrderingHint: {
+    color: colors.textMuted,
+    fontSize: 12,
+    lineHeight: 18,
   },
   inlineRow: {
     flexDirection: "row",

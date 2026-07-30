@@ -27,6 +27,7 @@ import { colors } from "../../theme/colors";
 import {
   MobileDirectConversationListItem,
   MobileDirectConversationResponse,
+  MobileMessageRealtimeEvent,
 } from "../../types/user";
 
 const THREAD_PAGE_SIZE = 30;
@@ -35,9 +36,25 @@ const MAX_MESSAGE_LENGTH = 500;
 type MessageThreadScreenProps = {
   conversationItem: MobileDirectConversationListItem;
   onBack: () => void;
+  realtimeEvent?: MobileMessageRealtimeEvent | null;
+  onUnreadCleared?: (clearedCount: number) => void;
 };
 
 function formatMessageDate(value?: string | null) {
+  if (!value) return "";
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+    }).format(new Date(value));
+  } catch {
+    return "";
+  }
+}
+
+function formatMessageSeparator(value?: string | null) {
   if (!value) return "";
   try {
     return new Intl.DateTimeFormat("en-US", {
@@ -67,6 +84,8 @@ function getInitial(value?: string | null) {
 export function MessageThreadScreen({
   conversationItem,
   onBack,
+  realtimeEvent,
+  onUnreadCleared,
 }: MessageThreadScreenProps) {
   const [conversation, setConversation] = useState<MobileDirectConversationResponse | null>(null);
   const [messageText, setMessageText] = useState("");
@@ -78,6 +97,7 @@ export function MessageThreadScreen({
   const [updatingStatus, setUpdatingStatus] = useState(false);
   const [submittingReview, setSubmittingReview] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [expandedMessageId, setExpandedMessageId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
 
   const isTransaction = !!conversationItem.showroomContext?.postId;
@@ -146,6 +166,7 @@ export function MessageThreadScreen({
               }
             : current
         );
+        onUnreadCleared?.(response.unreadCount);
       }
     } catch (error: any) {
       setErrorMessage(error?.message || "Failed to load this conversation.");
@@ -158,6 +179,26 @@ export function MessageThreadScreen({
   useEffect(() => {
     void loadThread({ markRead: true });
   }, [conversationItem.conversationId]);
+
+  useEffect(() => {
+    if (!realtimeEvent) {
+      return;
+    }
+
+    if (realtimeEvent.conversationId !== conversationItem.conversationId) {
+      return;
+    }
+
+    if (
+      realtimeEvent.type !== "message.updated" &&
+      realtimeEvent.type !== "conversation.read" &&
+      realtimeEvent.type !== "conversation.transaction_status_updated"
+    ) {
+      return;
+    }
+
+    void loadThread({ markRead: true });
+  }, [conversationItem.conversationId, realtimeEvent?.receivedAt]);
 
   useEffect(() => {
     if (!conversation?.messages?.length) {
@@ -272,6 +313,26 @@ export function MessageThreadScreen({
     "available";
 
   const messageRows = useMemo(() => conversation?.messages || [], [conversation?.messages]);
+  const shouldShowTimeSeparator = (
+    currentCreatedAt?: string | null,
+    previousCreatedAt?: string | null
+  ) => {
+    if (!currentCreatedAt) {
+      return false;
+    }
+    if (!previousCreatedAt) {
+      return true;
+    }
+
+    const currentTimestamp = Date.parse(currentCreatedAt);
+    const previousTimestamp = Date.parse(previousCreatedAt);
+
+    if (Number.isNaN(currentTimestamp) || Number.isNaN(previousTimestamp)) {
+      return true;
+    }
+
+    return currentTimestamp - previousTimestamp >= 15 * 60 * 1000;
+  };
 
   if (loading && !conversation) {
     return (
@@ -499,35 +560,66 @@ export function MessageThreadScreen({
           </Pressable>
         ) : null}
 
-        {messageRows.map((message) => {
+        {messageRows.map((message, index) => {
           const isOwn = message.senderId !== conversationItem.partnerUserId;
+          const previousMessage = index > 0 ? messageRows[index - 1] : null;
+          const showTimeSeparator = shouldShowTimeSeparator(
+            message.createdAt,
+            previousMessage?.createdAt
+          );
+          const showExactTime = expandedMessageId === message.id;
 
           return (
-            <View
-              key={message.id}
-              style={[styles.messageBubbleRow, isOwn && styles.messageBubbleRowOwn]}
-            >
-              {!isOwn &&
-                (conversationItem.partner?.profileImageUrl ? (
-                  <Image
-                    source={{ uri: conversationItem.partner.profileImageUrl }}
-                    style={styles.messageAvatar}
-                  />
-                ) : (
-                  <View style={styles.messageAvatarFallback}>
-                    <Text style={styles.messageAvatarFallbackText}>
-                      {getInitial(conversationItem.partner?.username)}
-                    </Text>
-                  </View>
-                ))}
+            <View key={message.id} style={styles.messageGroup}>
+              {showTimeSeparator ? (
+                <View style={styles.messageTimeRow}>
+                  <Text style={styles.messageTimeSeparator}>
+                    {formatMessageSeparator(message.createdAt)}
+                  </Text>
+                </View>
+              ) : null}
+
               <View
-                style={[styles.messageBubble, isOwn && styles.messageBubbleOwn]}
+                style={[styles.messageBubbleRow, isOwn && styles.messageBubbleRowOwn]}
               >
-                <Text style={[styles.messageText, isOwn && styles.messageTextOwn]}>
-                  {message.text}
-                </Text>
+                {!isOwn &&
+                  (conversationItem.partner?.profileImageUrl ? (
+                    <Image
+                      source={{ uri: conversationItem.partner.profileImageUrl }}
+                      style={styles.messageAvatar}
+                    />
+                  ) : (
+                    <View style={styles.messageAvatarFallback}>
+                      <Text style={styles.messageAvatarFallbackText}>
+                        {getInitial(conversationItem.partner?.username)}
+                      </Text>
+                    </View>
+                  ))}
+                <Pressable
+                  style={[styles.messageBubble, isOwn && styles.messageBubbleOwn]}
+                  onPress={() =>
+                    setExpandedMessageId((current) =>
+                      current === message.id ? null : message.id
+                    )
+                  }
+                >
+                  <Text style={[styles.messageText, isOwn && styles.messageTextOwn]}>
+                    {message.text}
+                  </Text>
+                </Pressable>
               </View>
-              <Text style={styles.messageTime}>{formatMessageDate(message.createdAt)}</Text>
+              {showExactTime ? (
+                <View
+                  style={[
+                    styles.messageExactTimeRow,
+                    isOwn && styles.messageExactTimeRowOwn,
+                  ]}
+                >
+                  <Text style={styles.messageExactTime}>
+                    {formatMessageDate(message.createdAt)}
+                  </Text>
+                </View>
+              ) : null}
             </View>
           );
         })}
@@ -866,6 +958,17 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: "700",
   },
+  messageGroup: {
+    gap: 6,
+  },
+  messageTimeRow: {
+    alignItems: "center",
+  },
+  messageTimeSeparator: {
+    color: colors.textMuted,
+    fontSize: 11,
+    fontWeight: "600",
+  },
   messageBubbleRow: {
     alignSelf: "flex-start",
     maxWidth: "86%",
@@ -913,7 +1016,16 @@ const styles = StyleSheet.create({
   messageTextOwn: {
     color: colors.text,
   },
-  messageTime: {
+  messageExactTimeRow: {
+    alignSelf: "flex-start",
+    paddingLeft: 34,
+  },
+  messageExactTimeRowOwn: {
+    alignSelf: "flex-end",
+    paddingLeft: 0,
+    paddingRight: 4,
+  },
+  messageExactTime: {
     color: colors.textMuted,
     fontSize: 10,
     fontWeight: "600",

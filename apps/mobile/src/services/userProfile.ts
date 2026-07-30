@@ -1,6 +1,10 @@
 import { apiConfig } from "../config/api";
 import { readStoredSession } from "./sessionStorage";
 import {
+  MobileFollowStatus,
+  MobileProfileImageUploadPayload,
+  MobileProfileImageUploadResponse,
+  MobilePublicUserConnectionListResponse,
   MobileOrderHistoryResponse,
   MobilePublicUserProfileResponse,
   MobilePublicUserReviewListResponse,
@@ -65,6 +69,26 @@ export async function updateMobileCurrentUserProfile(
   }
 
   return fetchMobileCurrentUserProfile();
+}
+
+export async function createMobileProfileImageUpload(
+  payload: MobileProfileImageUploadPayload
+): Promise<MobileProfileImageUploadResponse> {
+  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/profile-image/upload`, {
+    method: "POST",
+    headers: {
+      ...(await getAuthorizedHeaders()),
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(payload),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to prepare profile image upload.");
+  }
+
+  return response.json();
 }
 
 export async function fetchMobilePublicUserProfile(
@@ -139,6 +163,99 @@ export async function fetchMobilePublicUserReviews(
   if (!response.ok) {
     const detail = await response.text();
     throw new Error(detail || "Failed to load reviews.");
+  }
+
+  return response.json();
+}
+
+export async function fetchMobilePublicFollowers(
+  userId: string,
+  params?: { limit?: number; offset?: number }
+): Promise<MobilePublicUserConnectionListResponse> {
+  const searchParams = new URLSearchParams();
+  if (params?.limit !== undefined) {
+    searchParams.set("limit", String(params.limit));
+  }
+  if (params?.offset !== undefined) {
+    searchParams.set("offset", String(params.offset));
+  }
+
+  const response = await fetch(
+    `${apiConfig.userApiBaseUrl}/profiles/${userId}/followers${
+      searchParams.toString() ? `?${searchParams.toString()}` : ""
+    }`
+  );
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to load followers.");
+  }
+
+  return response.json();
+}
+
+export async function fetchMobilePublicFollowing(
+  userId: string,
+  params?: { limit?: number; offset?: number }
+): Promise<MobilePublicUserConnectionListResponse> {
+  const searchParams = new URLSearchParams();
+  if (params?.limit !== undefined) {
+    searchParams.set("limit", String(params.limit));
+  }
+  if (params?.offset !== undefined) {
+    searchParams.set("offset", String(params.offset));
+  }
+
+  const response = await fetch(
+    `${apiConfig.userApiBaseUrl}/profiles/${userId}/following${
+      searchParams.toString() ? `?${searchParams.toString()}` : ""
+    }`
+  );
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to load following.");
+  }
+
+  return response.json();
+}
+
+export async function fetchMobileFollowStatus(userId: string): Promise<MobileFollowStatus> {
+  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/follows/${userId}`, {
+    headers: await getAuthorizedHeaders(),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to load follow status.");
+  }
+
+  return response.json();
+}
+
+export async function followMobileUser(userId: string): Promise<MobileFollowStatus> {
+  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/follows/${userId}`, {
+    method: "POST",
+    headers: await getAuthorizedHeaders(),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to follow this user.");
+  }
+
+  return response.json();
+}
+
+export async function unfollowMobileUser(userId: string): Promise<MobileFollowStatus> {
+  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/follows/${userId}`, {
+    method: "DELETE",
+    headers: await getAuthorizedHeaders(),
+  });
+
+  if (!response.ok) {
+    const detail = await response.text();
+    throw new Error(detail || "Failed to unfollow this user.");
   }
 
   return response.json();

@@ -14,10 +14,12 @@ import { Ionicons } from "@expo/vector-icons";
 
 import { fetchMobileConversations } from "../../services/messages";
 import { colors } from "../../theme/colors";
-import { MobileDirectConversationListItem } from "../../types/user";
+import { MobileDirectConversationListItem, MobileMessageRealtimeEvent } from "../../types/user";
 
 type MessagesInboxScreenProps = {
   onOpenConversation: (item: MobileDirectConversationListItem) => void;
+  onUnreadCountChange?: (count: number) => void;
+  realtimeEvent?: MobileMessageRealtimeEvent | null;
 };
 
 function formatMessageTime(value?: string | null) {
@@ -37,8 +39,13 @@ function getInitial(value?: string | null) {
   return value.trim().charAt(0).toUpperCase();
 }
 
-export function MessagesInboxScreen({ onOpenConversation }: MessagesInboxScreenProps) {
+export function MessagesInboxScreen({
+  onOpenConversation,
+  onUnreadCountChange,
+  realtimeEvent,
+}: MessagesInboxScreenProps) {
   const [items, setItems] = useState<MobileDirectConversationListItem[]>([]);
+  const [serverUnreadCount, setServerUnreadCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -55,6 +62,7 @@ export function MessagesInboxScreen({ onOpenConversation }: MessagesInboxScreenP
     try {
       const response = await fetchMobileConversations();
       setItems(response.items || []);
+      setServerUnreadCount(response.totalUnreadCount || 0);
     } catch (error: any) {
       setErrorMessage(error?.message || "Failed to load your messages.");
     } finally {
@@ -67,10 +75,27 @@ export function MessagesInboxScreen({ onOpenConversation }: MessagesInboxScreenP
     void loadInbox("initial");
   }, []);
 
-  const unreadCount = useMemo(
-    () => items.reduce((sum, item) => sum + (item.unreadCount || 0), 0),
-    [items]
-  );
+  useEffect(() => {
+    if (!realtimeEvent) {
+      return;
+    }
+
+    if (
+      realtimeEvent.type !== "message.updated" &&
+      realtimeEvent.type !== "conversation.read" &&
+      realtimeEvent.type !== "conversation.transaction_status_updated"
+    ) {
+      return;
+    }
+
+    void loadInbox("refresh");
+  }, [realtimeEvent?.receivedAt]);
+
+  const unreadCount = useMemo(() => serverUnreadCount, [serverUnreadCount]);
+
+  useEffect(() => {
+    onUnreadCountChange?.(unreadCount);
+  }, [onUnreadCountChange, unreadCount]);
 
   const visibleItems = useMemo(() => {
     const keyword = searchText.trim().toLowerCase();

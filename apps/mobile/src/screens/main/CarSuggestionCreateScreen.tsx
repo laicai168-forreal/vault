@@ -1,7 +1,9 @@
+import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Image,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -11,6 +13,7 @@ import {
 } from "react-native";
 
 import {
+  createMobileCarChangeRequestImageUpload,
   fetchMobileCarChangeRequestDetail,
   fetchMobileCarChangeRequestSummary,
   submitMobileCarChangeRequest,
@@ -18,7 +21,10 @@ import {
 } from "../../services/carChangeRequests";
 import { fetchMobileCarDetail } from "../../services/carCatalog";
 import { colors } from "../../theme/colors";
-import { MobileCarChangeRequestDetail } from "../../types/carChangeRequest";
+import {
+  MobileCarChangeRequestDetail,
+  MobileCarChangeRequestUploadedImage,
+} from "../../types/carChangeRequest";
 import { MobileCarDetail } from "../../types/car";
 
 type CarSuggestionCreateScreenProps = {
@@ -67,6 +73,8 @@ export function CarSuggestionCreateScreen({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [prefillLoading, setPrefillLoading] = useState(mode === "correction" || !!requestId);
   const [resolvedMode, setResolvedMode] = useState<"create" | "correction">(mode);
+  const [uploadedImages, setUploadedImages] = useState<MobileCarChangeRequestUploadedImage[]>([]);
+  const [uploadingImages, setUploadingImages] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -115,6 +123,7 @@ export function CarSuggestionCreateScreen({
         detail.request.request_type === "create" ? "create" : "correction";
 
       setResolvedMode(nextMode);
+      setUploadedImages(detail.request.uploaded_images || []);
       setForm({
         brand: String(payload.brand || currentCar.brand || ""),
         title: String(payload.title || currentCar.title || ""),
@@ -138,6 +147,7 @@ export function CarSuggestionCreateScreen({
       if (cancelled) return;
 
       setResolvedMode("correction");
+      setUploadedImages([]);
       setForm({
         brand: car.brand || "",
         title: car.title || "",
@@ -181,6 +191,77 @@ export function CarSuggestionCreateScreen({
     }));
   };
 
+  const handlePickSuggestionImages = async () => {
+    setErrorMessage(null);
+
+    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        "Photo Access Needed",
+        "Please allow photo library access to attach reference images to your suggestion."
+      );
+      return;
+    }
+
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ["images"],
+      allowsMultipleSelection: true,
+      selectionLimit: 5,
+      quality: 0.9,
+    });
+
+    if (result.canceled || !result.assets?.length) {
+      return;
+    }
+
+    try {
+      setUploadingImages(true);
+
+      const uploaded = await Promise.all(
+        result.assets.map(async (asset, index) => {
+          const upload = await createMobileCarChangeRequestImageUpload({
+            fileName: asset.fileName || `suggestion-${Date.now()}-${index}.jpg`,
+            contentType: asset.mimeType || "image/jpeg",
+          });
+
+          const fileResponse = await fetch(asset.uri);
+          const fileBlob = await fileResponse.blob();
+
+          const uploadResponse = await fetch(upload.uploadUrl, {
+            method: "PUT",
+            headers: {
+              "Content-Type": asset.mimeType || "image/jpeg",
+            },
+            body: fileBlob,
+          });
+
+          if (!uploadResponse.ok) {
+            throw new Error("Failed to upload one of the selected images.");
+          }
+
+          return {
+            file_name: asset.fileName || `suggestion-${Date.now()}-${index}.jpg`,
+            content_type: asset.mimeType || "image/jpeg",
+            size: asset.fileSize || null,
+            object_key: upload.objectKey,
+            file_url: upload.fileUrl,
+            local_uri: asset.uri,
+          } satisfies MobileCarChangeRequestUploadedImage;
+        })
+      );
+
+      setUploadedImages((current) => [...current, ...uploaded].slice(0, 8));
+    } catch (error: any) {
+      setErrorMessage(error?.message || "Failed to upload suggestion images.");
+    } finally {
+      setUploadingImages(false);
+    }
+  };
+
+  const handleRemoveUploadedImage = (index: number) => {
+    setUploadedImages((current) => current.filter((_, currentIndex) => currentIndex !== index));
+  };
+
   const handleSubmit = async () => {
     setErrorMessage(null);
 
@@ -217,6 +298,7 @@ export function CarSuggestionCreateScreen({
           release_date_approximate: form.release_date_approximate.trim(),
           description_ai: form.description_ai.trim(),
         },
+        uploaded_images: uploadedImages.map(({ local_uri, ...image }) => image),
       };
 
       if (requestId) {
@@ -384,6 +466,53 @@ export function CarSuggestionCreateScreen({
           />
         </View>
 
+        <View style={styles.formGroup}>
+          <Text style={styles.label}>Reference Images</Text>
+          <Text style={styles.helperText}>
+            Add photos or screenshots that help show the correction you want reviewed.
+          </Text>
+          <Pressable
+            style={[styles.secondaryButton, uploadingImages && styles.submitButtonDisabled]}
+            onPress={() => void handlePickSuggestionImages()}
+            disabled={uploadingImages}
+          >
+            <Text style={styles.secondaryButtonText}>
+              {uploadingImages ? "Uploading..." : "Add Reference Images"}
+            </Text>
+          </Pressable>
+          {uploadedImages.length ? (
+            <View style={styles.imageGrid}>
+              {uploadedImages.map((image, index) => {
+                const imageUrl = image.local_uri || image.file_url || undefined;
+
+                return (
+                  <View
+                    key={`${image.object_key || image.file_url || "image"}-${index}`}
+                    style={styles.imageCard}
+                  >
+                    {imageUrl ? (
+                      <Image source={{ uri: imageUrl }} style={styles.imagePreview} />
+                    ) : (
+                      <View style={styles.imagePreviewFallback}>
+                        <Text style={styles.imagePreviewFallbackText}>Image</Text>
+                      </View>
+                    )}
+                    <Text style={styles.imageName} numberOfLines={1}>
+                      {image.file_name || `Reference ${index + 1}`}
+                    </Text>
+                    <Pressable
+                      style={styles.imageRemoveButton}
+                      onPress={() => handleRemoveUploadedImage(index)}
+                    >
+                      <Text style={styles.imageRemoveButtonText}>Remove</Text>
+                    </Pressable>
+                  </View>
+                );
+              })}
+            </View>
+          ) : null}
+        </View>
+
         {!!errorMessage && <Text style={styles.errorText}>{errorMessage}</Text>}
 
         <Pressable
@@ -494,6 +623,11 @@ const styles = StyleSheet.create({
     fontSize: 14,
     fontWeight: "600",
   },
+  helperText: {
+    color: colors.textMuted,
+    fontSize: 13,
+    lineHeight: 19,
+  },
   input: {
     minHeight: 52,
     borderRadius: 14,
@@ -509,6 +643,68 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: 14,
     textAlignVertical: "top",
+  },
+  secondaryButton: {
+    minHeight: 44,
+    borderRadius: 16,
+    backgroundColor: colors.secondarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryButtonText: {
+    color: colors.secondaryDark,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  imageGrid: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 10,
+    marginTop: 4,
+  },
+  imageCard: {
+    width: "47%",
+    backgroundColor: colors.surfaceMuted,
+    borderRadius: 16,
+    padding: 8,
+    gap: 8,
+  },
+  imagePreview: {
+    width: "100%",
+    aspectRatio: 1,
+    borderRadius: 12,
+    backgroundColor: "#ececec",
+  },
+  imagePreviewFallback: {
+    width: "100%",
+    aspectRatio: 1,
+    borderRadius: 12,
+    backgroundColor: "#ececec",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  imagePreviewFallbackText: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  imageName: {
+    color: colors.text,
+    fontSize: 12,
+    lineHeight: 16,
+    fontWeight: "600",
+  },
+  imageRemoveButton: {
+    minHeight: 34,
+    borderRadius: 14,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  imageRemoveButtonText: {
+    color: "#9b2c2c",
+    fontSize: 12,
+    fontWeight: "700",
   },
   errorText: {
     color: "#a73c17",

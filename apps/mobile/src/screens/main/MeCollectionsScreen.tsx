@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -21,13 +21,18 @@ import { MobilePublicUserCollectionSummary } from "../../types/user";
 
 type MeCollectionsScreenProps = {
   onBack: () => void;
+  onOpenCollection?: (carId: string) => void;
 };
 
 const PAGE_SIZE = 20;
+type CollectionViewMode = "grid" | "list";
+type CollectionFilterMode = "all" | "multiple-owned" | "multiple-entries";
 
-export function MeCollectionsScreen({ onBack }: MeCollectionsScreenProps) {
+export function MeCollectionsScreen({ onBack, onOpenCollection }: MeCollectionsScreenProps) {
   const [items, setItems] = useState<MobilePublicUserCollectionSummary[]>([]);
   const [total, setTotal] = useState(0);
+  const [viewMode, setViewMode] = useState<CollectionViewMode>("grid");
+  const [filterMode, setFilterMode] = useState<CollectionFilterMode>("all");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -104,13 +109,25 @@ export function MeCollectionsScreen({ onBack }: MeCollectionsScreenProps) {
     }
   };
 
-  const renderItem: ListRenderItem<MobilePublicUserCollectionSummary> = ({ item }) => {
+  const visibleItems = useMemo(() => {
+    switch (filterMode) {
+      case "multiple-owned":
+        return items.filter((item) => (item.totalCount || 0) > 1);
+      case "multiple-entries":
+        return items.filter((item) => (item.batchCount || 0) > 1);
+      case "all":
+      default:
+        return items;
+    }
+  }, [filterMode, items]);
+
+  const renderGridItem: ListRenderItem<MobilePublicUserCollectionSummary> = ({ item }) => {
     const imageUrl =
       getMobileCarImageUrl(item.images?.[0]?.s3_url as string | undefined, 500) ||
       undefined;
 
     return (
-      <View style={styles.cardWrap}>
+      <Pressable style={styles.cardWrap} onPress={() => onOpenCollection?.(item.carId)}>
         <View style={styles.card}>
           <View style={styles.imageFrame}>
             {imageUrl ? (
@@ -131,7 +148,42 @@ export function MeCollectionsScreen({ onBack }: MeCollectionsScreenProps) {
             {item.totalCount || 0} owned
           </Text>
         </View>
-      </View>
+      </Pressable>
+    );
+  };
+
+  const renderListItem: ListRenderItem<MobilePublicUserCollectionSummary> = ({ item }) => {
+    const imageUrl =
+      getMobileCarImageUrl(item.images?.[0]?.s3_url as string | undefined, 500) ||
+      undefined;
+
+    return (
+      <Pressable style={styles.listRowCard} onPress={() => onOpenCollection?.(item.carId)}>
+        {imageUrl ? (
+          <Image source={{ uri: imageUrl }} style={styles.listRowImage} />
+        ) : (
+          <View style={styles.listRowImageFallback}>
+            <Text style={styles.imageFallbackText}>No Image</Text>
+          </View>
+        )}
+        <View style={styles.listRowCopy}>
+          <Text style={styles.brand} numberOfLines={1}>
+            {item.brand || "Collection"}
+          </Text>
+          <Text style={styles.listRowTitle} numberOfLines={2}>
+            {item.title || "Untitled car"}
+          </Text>
+          <Text style={styles.listRowMeta}>
+            {item.totalCount || 0} owned · {item.batchCount || 0} entr
+            {(item.batchCount || 0) === 1 ? "y" : "ies"}
+          </Text>
+          {!!item.originalId && (
+            <Text style={styles.listRowSubmeta} numberOfLines={1}>
+              {item.originalId}
+            </Text>
+          )}
+        </View>
+      </Pressable>
     );
   };
 
@@ -158,11 +210,12 @@ export function MeCollectionsScreen({ onBack }: MeCollectionsScreenProps) {
 
   return (
     <FlatList
-      data={items}
+      key={viewMode}
+      data={visibleItems}
       keyExtractor={(item) => item.carId}
-      numColumns={2}
-      renderItem={renderItem}
-      columnWrapperStyle={styles.row}
+      numColumns={viewMode === "grid" ? 2 : 1}
+      renderItem={viewMode === "grid" ? renderGridItem : renderListItem}
+      columnWrapperStyle={viewMode === "grid" ? styles.row : undefined}
       contentContainerStyle={styles.listContent}
       showsVerticalScrollIndicator={false}
       refreshing={refreshing}
@@ -179,14 +232,82 @@ export function MeCollectionsScreen({ onBack }: MeCollectionsScreenProps) {
           <Text style={styles.subheading}>
             {total} collection entr{total === 1 ? "y" : "ies"}
           </Text>
+          <View style={styles.controlsWrap}>
+            <View style={styles.segmentRow}>
+              <Pressable
+                style={[
+                  styles.segmentButton,
+                  viewMode === "grid" && styles.segmentButtonActive,
+                ]}
+                onPress={() => setViewMode("grid")}
+              >
+                <Text
+                  style={[
+                    styles.segmentLabel,
+                    viewMode === "grid" && styles.segmentLabelActive,
+                  ]}
+                >
+                  Grid
+                </Text>
+              </Pressable>
+              <Pressable
+                style={[
+                  styles.segmentButton,
+                  viewMode === "list" && styles.segmentButtonActive,
+                ]}
+                onPress={() => setViewMode("list")}
+              >
+                <Text
+                  style={[
+                    styles.segmentLabel,
+                    viewMode === "list" && styles.segmentLabelActive,
+                  ]}
+                >
+                  List
+                </Text>
+              </Pressable>
+            </View>
+
+            <View style={styles.filterRow}>
+              {([
+                ["all", "All"],
+                ["multiple-owned", "2+ Owned"],
+                ["multiple-entries", "2+ Entries"],
+              ] as Array<[CollectionFilterMode, string]>).map(([value, label]) => (
+                <Pressable
+                  key={value}
+                  style={[
+                    styles.filterChip,
+                    filterMode === value && styles.filterChipActive,
+                  ]}
+                  onPress={() => setFilterMode(value)}
+                >
+                  <Text
+                    style={[
+                      styles.filterChipText,
+                      filterMode === value && styles.filterChipTextActive,
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              ))}
+            </View>
+          </View>
           {!!errorMessage && <Text style={styles.inlineError}>{errorMessage}</Text>}
         </View>
       }
       ListEmptyComponent={
         <View style={styles.emptyState}>
-          <Text style={styles.centerTitle}>No collection entries yet</Text>
+          <Text style={styles.centerTitle}>
+            {items.length
+              ? "No collection entries match this filter"
+              : "No collection entries yet"}
+          </Text>
           <Text style={styles.centerCopy}>
-            Cars you own will start to show up here once you add them to your collection.
+            {items.length
+              ? "Try a different filter or switch back to all collection entries."
+              : "Cars you own will start to show up here once you add them to your collection."}
           </Text>
         </View>
       }
@@ -240,6 +361,61 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontSize: 14,
     lineHeight: 21,
+  },
+  controlsWrap: {
+    marginTop: 8,
+    gap: 10,
+  },
+  segmentRow: {
+    backgroundColor: colors.surface,
+    borderRadius: 16,
+    padding: 4,
+    flexDirection: "row",
+    gap: 8,
+    ...shadowCard,
+  },
+  segmentButton: {
+    flex: 1,
+    minHeight: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  segmentButtonActive: {
+    backgroundColor: colors.secondarySoft,
+  },
+  segmentLabel: {
+    color: colors.textMuted,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  segmentLabelActive: {
+    color: colors.secondaryDark,
+  },
+  filterRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  filterChip: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.surface,
+    alignItems: "center",
+    justifyContent: "center",
+    ...shadowCard,
+  },
+  filterChipActive: {
+    backgroundColor: colors.secondarySoft,
+  },
+  filterChipText: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: "600",
+  },
+  filterChipTextActive: {
+    color: colors.secondaryDark,
   },
   inlineError: {
     color: "#c53030",
@@ -296,6 +472,50 @@ const styles = StyleSheet.create({
   meta: {
     color: colors.textMuted,
     fontSize: 12,
+  },
+  listRowCard: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 12,
+    backgroundColor: colors.surface,
+    borderRadius: 18,
+    padding: 10,
+    marginBottom: 12,
+    ...shadowCard,
+  },
+  listRowImage: {
+    width: 84,
+    height: 84,
+    borderRadius: 14,
+    backgroundColor: "#ececec",
+  },
+  listRowImageFallback: {
+    width: 84,
+    height: 84,
+    borderRadius: 14,
+    backgroundColor: "#ececec",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  listRowCopy: {
+    flex: 1,
+    gap: 4,
+    justifyContent: "center",
+  },
+  listRowTitle: {
+    color: colors.text,
+    fontSize: 14,
+    lineHeight: 19,
+    fontWeight: "700",
+  },
+  listRowMeta: {
+    color: colors.textMuted,
+    fontSize: 12,
+  },
+  listRowSubmeta: {
+    color: colors.textMuted,
+    fontSize: 11,
+    lineHeight: 16,
   },
   centerState: {
     flex: 1,

@@ -2,6 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { useEffect, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Pressable,
   ScrollView,
@@ -12,10 +13,16 @@ import {
 
 import { getMobileCarImageUrl } from "../../services/carCatalog";
 import { fetchMobileShowroomPosts } from "../../services/showroom";
-import { fetchMobilePublicUserProfile } from "../../services/userProfile";
+import {
+  fetchMobileCurrentUserProfile,
+  fetchMobileFollowStatus,
+  fetchMobilePublicUserProfile,
+  followMobileUser,
+  unfollowMobileUser,
+} from "../../services/userProfile";
 import { colors } from "../../theme/colors";
 import { MobileShowroomPost } from "../../types/showroom";
-import { MobilePublicUserProfileResponse } from "../../types/user";
+import { MobileFollowStatus, MobilePublicUserProfileResponse } from "../../types/user";
 
 type PublicProfileScreenProps = {
   userId: string;
@@ -65,7 +72,10 @@ export function PublicProfileScreen({
 }: PublicProfileScreenProps) {
   const [profile, setProfile] = useState<MobilePublicUserProfileResponse | null>(null);
   const [posts, setPosts] = useState<MobileShowroomPost[]>([]);
+  const [viewerId, setViewerId] = useState<string | null>(null);
+  const [followStatus, setFollowStatus] = useState<MobileFollowStatus | null>(null);
   const [loading, setLoading] = useState(true);
+  const [followLoading, setFollowLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -76,14 +86,22 @@ export function PublicProfileScreen({
       setErrorMessage(null);
 
       try {
-        const [nextProfile, nextPosts] = await Promise.all([
+        const viewer = await fetchMobileCurrentUserProfile();
+        if (!viewer?.id) {
+          throw new Error("Missing current user id.");
+        }
+
+        const [nextProfile, nextPosts, nextFollowStatus] = await Promise.all([
           fetchMobilePublicUserProfile(userId, { limit: 4, offset: 0 }),
           fetchMobileShowroomPosts({ userId, limit: 4, offset: 0 }),
+          viewer.id !== userId ? fetchMobileFollowStatus(userId) : Promise.resolve(null),
         ]);
 
         if (cancelled) return;
+        setViewerId(viewer.id);
         setProfile(nextProfile);
         setPosts(nextPosts.items || []);
+        setFollowStatus(nextFollowStatus);
       } catch (error: any) {
         if (cancelled) return;
         setErrorMessage(error?.message || "Failed to load this profile.");
@@ -120,6 +138,44 @@ export function PublicProfileScreen({
   }
 
   const reviewSummary = profile.reviews?.summary;
+  const isOwnProfile = !!viewerId && viewerId === userId;
+
+  const handleToggleFollow = async () => {
+    if (isOwnProfile || !followStatus || followLoading) {
+      return;
+    }
+
+    setFollowLoading(true);
+
+    try {
+      const nextStatus = followStatus.following
+        ? await unfollowMobileUser(userId)
+        : await followMobileUser(userId);
+
+      setFollowStatus(nextStatus);
+      setProfile((current) =>
+        current
+          ? {
+              ...current,
+              stats: {
+                ...current.stats,
+                followersCount: Math.max(
+                  0,
+                  (current.stats.followersCount || 0) + (nextStatus.following ? 1 : -1)
+                ),
+              },
+            }
+          : current
+      );
+    } catch (error: any) {
+      Alert.alert(
+        followStatus.following ? "Unfollow Failed" : "Follow Failed",
+        error?.message || "We could not update this relationship right now."
+      );
+    } finally {
+      setFollowLoading(false);
+    }
+  };
 
   return (
     <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
@@ -147,6 +203,40 @@ export function PublicProfileScreen({
             </Text>
           </View>
         </View>
+
+        {!isOwnProfile && (
+          <View style={styles.heroActionRow}>
+            <Pressable
+              style={[
+                styles.primaryActionButton,
+                followStatus?.following && styles.secondaryActionButton,
+                followLoading && styles.actionButtonDisabled,
+              ]}
+              onPress={() => void handleToggleFollow()}
+              disabled={followLoading}
+            >
+              <Text
+                style={[
+                  styles.primaryActionText,
+                  followStatus?.following && styles.secondaryActionText,
+                ]}
+              >
+                {followLoading
+                  ? "Updating..."
+                  : followStatus?.following
+                    ? "Following"
+                    : "Follow"}
+              </Text>
+            </Pressable>
+            {!!followStatus?.followedBy && (
+              <View style={styles.relationshipBadge}>
+                <Text style={styles.relationshipBadgeText}>
+                  {followStatus.isFriend ? "Mutual" : "Follows you"}
+                </Text>
+              </View>
+            )}
+          </View>
+        )}
 
         <View style={styles.statsRow}>
           <View style={styles.statCell}>
@@ -345,6 +435,46 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontSize: 13,
     lineHeight: 18,
+  },
+  heroActionRow: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 10,
+  },
+  primaryActionButton: {
+    minHeight: 42,
+    paddingHorizontal: 18,
+    borderRadius: 14,
+    backgroundColor: colors.secondary,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  secondaryActionButton: {
+    backgroundColor: colors.surfaceMuted,
+  },
+  actionButtonDisabled: {
+    opacity: 0.65,
+  },
+  primaryActionText: {
+    color: colors.primary,
+    fontSize: 14,
+    fontWeight: "700",
+  },
+  secondaryActionText: {
+    color: colors.text,
+  },
+  relationshipBadge: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 999,
+    backgroundColor: colors.secondarySoft,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  relationshipBadgeText: {
+    color: colors.secondaryDark,
+    fontSize: 12,
+    fontWeight: "700",
   },
   statsRow: {
     flexDirection: "row",

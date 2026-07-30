@@ -12,10 +12,24 @@ export type MobileUserProfile = {
 };
 
 export type MobileUpdateUserProfilePayload = {
+  username?: string | null;
   bio?: string | null;
   address?: string | null;
   age?: number | null;
+  profileImageUrl?: string | null;
+  pendingProfileImageKey?: string | null;
   messageNotificationsMuted?: boolean;
+};
+
+export type MobileProfileImageUploadPayload = {
+  fileName: string;
+  contentType: string;
+};
+
+export type MobileProfileImageUploadResponse = {
+  uploadUrl: string;
+  fileUrl: string;
+  objectKey: string;
 };
 
 export type MobilePublicUserCollectionSummary = {
@@ -85,6 +99,29 @@ export type MobilePublicUserProfileResponse = {
     summary: MobilePublicUserReviewListResponse["summary"];
     items: MobilePublicUserReviewItem[];
   };
+};
+
+export type MobilePublicUserConnectionItem = {
+  id: string;
+  username?: string | null;
+  bio?: string | null;
+  profile_image_url?: string | null;
+  followed_at?: string | null;
+};
+
+export type MobilePublicUserConnectionListResponse = {
+  items: MobilePublicUserConnectionItem[];
+  total: number;
+  limit: number;
+  offset: number;
+};
+
+export type MobileFollowStatus = {
+  following: boolean;
+  followedBy: boolean;
+  isFriend: boolean;
+  blocking: boolean;
+  blockedBy: boolean;
 };
 
 export type MobileOrderHistoryItem = {
@@ -247,4 +284,21 @@ export type MobileDirectConversationListItem = {
 export type MobileDirectConversationListResponse = {
   items: MobileDirectConversationListItem[];
   totalUnreadCount: number;
+};
+
+export type MobileMessageSocketTicketResponse = {
+  ticket: string;
+  websocketUrl: string;
+  expiresAt: number;
+};
+
+export type MobileMessageRealtimeEvent = {
+  type: "message.updated" | "conversation.read" | "conversation.transaction_status_updated" | string;
+  conversationId?: string | null;
+  partnerUserId?: string | null;
+  conversationType?: "direct" | "showroom_transaction" | string | null;
+  showroomPostId?: string | null;
+  senderId?: string | null;
+  transactionStatus?: "available" | "pending" | "sold" | null;
+  receivedAt: number;
 };

@@ -19,6 +19,7 @@ export default function Account() {
 		...prev,
 		...next,
 	}), {
+		username: '',
 		bio: '',
 		address: '',
 		age: '',
@@ -35,6 +36,7 @@ export default function Account() {
 
 	useEffect(() => {
 		updateFormData({
+			username: currentUser?.username || '',
 			bio: currentUser?.bio || '',
 			address: currentUser?.address || '',
 			age: currentUser?.age?.toString() || '',
@@ -95,6 +97,7 @@ export default function Account() {
 	const handleSubmit = useCallback((e: React.FormEvent) => {
 		e.preventDefault();
 		dispatch(saveCurrentUser({
+			username: formData.username.trim() || null,
 			bio: formData.bio || null,
 			address: formData.address || null,
 			age: formData.age ? Number(formData.age) : null,
@@ -152,10 +155,11 @@ export default function Account() {
 
 				<div className="account-field-grid">
 					<CInput
-						label='Username'
+						label='Display Name'
+						fieldKey='username'
 						name='username'
-						value={currentUser?.username || ''}
-						disabled
+						value={formData.username}
+						onChange={updateFormData}
 					/>
 					<CInput
 						label='Email'

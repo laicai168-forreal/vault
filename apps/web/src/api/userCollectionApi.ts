@@ -4,7 +4,7 @@ import { applyAuthInterceptors } from './applyAuthInterceptors';
 import { apiConfig } from './config';
 
 const api = axios.create({
-    baseURL: apiConfig.collectionApiBaseUrl,
+    baseURL: apiConfig.userApiBaseUrl,
     headers: {
         'Content-Type': 'application/json',
     },

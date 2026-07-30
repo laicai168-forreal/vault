@@ -32,6 +32,7 @@ type ShowroomDetailScreenProps = {
   postId: string;
   onBack: () => void;
   onMessageSeller?: (post: MobileShowroomPost) => void;
+  onEditPost?: (postId: string) => void;
   onOpenProfile?: (userId: string) => void;
   onOpenTag?: (tag: string) => void;
   onOpenCarFilter?: (carId: string, label?: string | null) => void;
@@ -68,6 +69,7 @@ export function ShowroomDetailScreen({
   postId,
   onBack,
   onMessageSeller,
+  onEditPost,
   onOpenProfile,
   onOpenTag,
   onOpenCarFilter,
@@ -129,6 +131,7 @@ export function ShowroomDetailScreen({
     post?.post_type === "selling" &&
     !!post.author?.id &&
     post.author.id !== currentUserId;
+  const canEditPost = !!post?.author?.id && post.author.id === currentUserId;
 
   const handleToggleLike = async () => {
     if (!post || liking) return;
@@ -296,6 +299,19 @@ export function ShowroomDetailScreen({
                 color={colors.text}
               />
               <Text style={styles.messageSellerButtonText}>Message Seller</Text>
+            </Pressable>
+          ) : null}
+          {canEditPost ? (
+            <Pressable
+              style={styles.editPostButton}
+              onPress={() => onEditPost?.(post.id)}
+            >
+              <Ionicons
+                name="create-outline"
+                size={17}
+                color={colors.text}
+              />
+              <Text style={styles.editPostButtonText}>Edit Post</Text>
             </Pressable>
           ) : null}
         </View>
@@ -603,6 +619,22 @@ const styles = StyleSheet.create({
     alignSelf: "flex-start",
   },
   messageSellerButtonText: {
+    color: colors.text,
+    fontSize: 13,
+    fontWeight: "700",
+  },
+  editPostButton: {
+    minHeight: 44,
+    borderRadius: 16,
+    backgroundColor: colors.surface,
+    paddingHorizontal: 14,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 8,
+    ...shadowCard,
+  },
+  editPostButtonText: {
     color: colors.text,
     fontSize: 13,
     fontWeight: "700",

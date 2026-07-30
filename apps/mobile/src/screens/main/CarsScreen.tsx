@@ -18,12 +18,14 @@ import {
 import {
   fetchMobileBrands,
   fetchMobileCars,
+  fetchMobileOwnedCars,
   getMobileCarImageUrl,
 } from "../../services/carCatalog";
 import { colors } from "../../theme/colors";
 import { MobileBrand, MobileCar } from "../../types/car";
 
 const PAGE_SIZE = 20;
+type ReleaseSortMode = "default" | "release-old" | "release-new";
 
 type CarsScreenProps = {
   onOpenCar?: (carId: string) => void;
@@ -67,8 +69,75 @@ export function CarsScreen({
   const [keywordInput, setKeywordInput] = useState("");
   const [keyword, setKeyword] = useState("");
   const [selectedBrandIdState, setSelectedBrandIdState] = useState<string>("");
+  const [showOwnedOnly, setShowOwnedOnly] = useState(false);
+  const [releaseSortMode, setReleaseSortMode] = useState<ReleaseSortMode>("default");
   const [toolsOpen, setToolsOpen] = useState(false);
   const selectedBrandId = selectedBrandIdProp ?? selectedBrandIdState;
+
+  const parseReleaseTimestamp = (car: MobileCar) => {
+    const candidates = [car.release_date_approximate, car.release_date_ai];
+
+    for (const rawValue of candidates) {
+      if (!rawValue) {
+        continue;
+      }
+
+      const value = rawValue.trim();
+      if (!value) {
+        continue;
+      }
+
+      const direct = Date.parse(value);
+      if (!Number.isNaN(direct)) {
+        return direct;
+      }
+
+      const yearMonthMatch = value.match(/^(\d{4})[-/](\d{1,2})$/);
+      if (yearMonthMatch) {
+        const [, year, month] = yearMonthMatch;
+        return Date.UTC(Number(year), Number(month) - 1, 1);
+      }
+
+      const yearMatch = value.match(/^(\d{4})$/);
+      if (yearMatch) {
+        return Date.UTC(Number(yearMatch[1]), 0, 1);
+      }
+    }
+
+    return null;
+  };
+
+  const visibleCars = (() => {
+    const ownedFiltered = showOwnedOnly
+      ? cars.filter((car) => {
+          const override = carStateOverrides[car.id] || {};
+          return override.own ?? car.own ?? false;
+        })
+      : cars;
+
+    if (releaseSortMode === "default") {
+      return ownedFiltered;
+    }
+
+    return [...ownedFiltered].sort((left, right) => {
+      const leftRelease = parseReleaseTimestamp(left);
+      const rightRelease = parseReleaseTimestamp(right);
+
+      if (leftRelease === null && rightRelease === null) {
+        return left.title.localeCompare(right.title);
+      }
+      if (leftRelease === null) {
+        return 1;
+      }
+      if (rightRelease === null) {
+        return -1;
+      }
+
+      return releaseSortMode === "release-old"
+        ? leftRelease - rightRelease
+        : rightRelease - leftRelease;
+    });
+  })();
 
   const updateSelectedBrandId = (brandId: string) => {
     if (onChangeSelectedBrandId) {
@@ -88,12 +157,22 @@ export function CarsScreen({
     }
 
     try {
-      const response = await fetchMobileCars({
-        limit: PAGE_SIZE,
-        offset: (nextPage - 1) * PAGE_SIZE,
-        keyword,
-        brandId: selectedBrandId || undefined,
-      });
+      const selectedBrandName =
+        brands.find((brand) => brand.id === selectedBrandId)?.name || undefined;
+
+      const response = showOwnedOnly
+        ? await fetchMobileOwnedCars({
+            page: nextPage,
+            pageSize: PAGE_SIZE,
+            keyword,
+            brandName: selectedBrandName,
+          })
+        : await fetchMobileCars({
+            limit: PAGE_SIZE,
+            offset: (nextPage - 1) * PAGE_SIZE,
+            keyword,
+            brandId: selectedBrandId || undefined,
+          });
 
       setPages(response.pages);
       setPage(nextPage);
@@ -111,7 +190,7 @@ export function CarsScreen({
 
   useEffect(() => {
     void loadCars(1, "replace");
-  }, [keyword, selectedBrandId]);
+  }, [keyword, selectedBrandId, showOwnedOnly, brands]);
 
   useEffect(() => {
     void fetchMobileBrands()
@@ -273,7 +352,7 @@ export function CarsScreen({
   return (
     <>
       <FlatList
-        data={cars}
+        data={visibleCars}
         keyExtractor={(item) => item.id}
         numColumns={2}
         renderItem={renderItem}
@@ -351,7 +430,63 @@ export function CarsScreen({
                 );
               })}
             </ScrollView>
+            <View style={styles.filterRow}>
+              <Pressable
+                style={[styles.filterChip, showOwnedOnly && styles.filterChipActive]}
+                onPress={() => setShowOwnedOnly((current) => !current)}
+              >
+                <Ionicons
+                  name={showOwnedOnly ? "albums" : "albums-outline"}
+                  size={14}
+                  color={showOwnedOnly ? colors.secondaryDark : colors.textMuted}
+                />
+                <Text
+                  style={[
+                    styles.filterChipText,
+                    showOwnedOnly && styles.filterChipTextActive,
+                  ]}
+                >
+                  My Collection Only
+                </Text>
+              </Pressable>
+              {([
+                ["default", "Catalog Order"],
+                ["release-new", "Release New"],
+                ["release-old", "Release Old"],
+              ] as Array<[ReleaseSortMode, string]>).map(([value, label]) => {
+                const active = releaseSortMode === value;
+
+                return (
+                  <Pressable
+                    key={value}
+                    style={[styles.filterChip, active && styles.filterChipActive]}
+                    onPress={() => setReleaseSortMode(value)}
+                  >
+                    <Text
+                      style={[
+                        styles.filterChipText,
+                        active && styles.filterChipTextActive,
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
+        }
+        ListEmptyComponent={
+          !loading ? (
+            <View style={styles.emptyState}>
+              <Text style={styles.stateTitle}>{showOwnedOnly ? "No owned cars match this view" : "No cars found"}</Text>
+              <Text style={styles.stateCopy}>
+                {showOwnedOnly
+                  ? "Try turning off the collection-only filter or changing your search."
+                  : "Try a different search or brand filter."}
+              </Text>
+            </View>
+          ) : null
         }
         ListFooterComponent={
           loadingMore ? (
@@ -463,6 +598,35 @@ const styles = StyleSheet.create({
     paddingTop: 2,
     gap: 8,
   },
+  filterRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 8,
+  },
+  filterChip: {
+    minHeight: 34,
+    paddingHorizontal: 12,
+    borderRadius: 17,
+    backgroundColor: colors.surface,
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "center",
+    gap: 6,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
+  filterChipActive: {
+    backgroundColor: colors.secondarySoft,
+    borderColor: colors.secondarySoft,
+  },
+  filterChipText: {
+    color: colors.textMuted,
+    fontSize: 12,
+    fontWeight: "700",
+  },
+  filterChipTextActive: {
+    color: colors.secondaryDark,
+  },
   brandChip: {
     minHeight: 36,
     paddingHorizontal: 14,
@@ -488,9 +652,10 @@ const styles = StyleSheet.create({
   row: {
     gap: 12,
     marginBottom: 12,
+    justifyContent: "flex-start",
   },
   cardWrap: {
-    flex: 1,
+    width: "48.2%",
   },
   card: {
     flex: 1,
@@ -649,6 +814,12 @@ const styles = StyleSheet.create({
   },
   footerLoading: {
     paddingVertical: 16,
+  },
+  emptyState: {
+    paddingVertical: 40,
+    paddingHorizontal: 16,
+    alignItems: "center",
+    gap: 6,
   },
   toolsOverlay: {
     flex: 1,

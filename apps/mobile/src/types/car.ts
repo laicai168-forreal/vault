@@ -26,6 +26,15 @@ export type MobileCarsResponse = {
   pages: number;
 };
 
+export type MobileLikedCarsResponse = {
+  page: number;
+  pageSize: number;
+  totalItems: number;
+  totalPages: number;
+  query?: string | null;
+  items: MobileCar[];
+};
+
 export type MobileBrand = {
   id: string;
   name: string;
