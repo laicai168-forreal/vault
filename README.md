@@ -93,3 +93,12 @@ Notes:
 - `REACT_APP_COLLECTION_API_BASE_URL` must point to an API that accepts `Authorization: Bearer <cognito-access-token>`.
 - `REACT_APP_USER_API_BASE_URL` must point to a deployed backend that serves both `/users/*` and `/cars` and uses the same Cognito user pool and app client as the frontend.
 - If you want a single local backend origin instead of multiple URLs, keep the same routes and set the relevant variables to the same base URL.
+
+## Garajoy design workspace
+
+[Open Garajoy — Website Design Workshop in Figma](https://www.figma.com/design/GFk609FDFeqHlQBvcZFq0t)
+
+The editable workspace covers Marketplace, Showroom and the selling-item detail page.
+Use **Current website** as the reference and **Your design changes** to explore layouts, spacing, colours and typography. Leave Figma comments or share a frame link when a change is ready to implement.
+
+Figma edits are design proposals; they do not automatically change the live website.
