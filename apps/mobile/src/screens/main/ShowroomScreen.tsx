@@ -24,6 +24,7 @@ import {
 type ShowroomMode = "showroom" | "marketplace";
 
 type ShowroomScreenProps = {
+  onCreate?: () => void;
   mode: ShowroomMode;
   onChangeMode: (mode: ShowroomMode) => void;
   onOpenPost?: (postId: string) => void;
@@ -51,7 +52,7 @@ function formatPrice(post: MobileShowroomPost) {
 function estimateCardHeight(
   post: MobileShowroomPost,
   ratio: number | undefined,
-  isMarketplace: boolean
+  isMarketplace: boolean,
 ) {
   const safeRatio = ratio && ratio > 0 ? ratio : 1;
   const imageHeight = Math.max(160, Math.min(340, COLUMN_WIDTH / safeRatio));
@@ -70,12 +71,13 @@ function loadImageRatio(imageUrl: string): Promise<number> {
         }
         resolve(width / height);
       },
-      () => resolve(1)
+      () => resolve(1),
     );
   });
 }
 
 export function ShowroomScreen({
+  onCreate,
   mode,
   onChangeMode,
   onOpenPost,
@@ -86,7 +88,9 @@ export function ShowroomScreen({
   onChangeCarFilter,
 }: ShowroomScreenProps) {
   const [items, setItems] = useState<MobileShowroomPost[]>([]);
-  const [trendingTags, setTrendingTags] = useState<MobileShowroomTrendingTag[]>([]);
+  const [trendingTags, setTrendingTags] = useState<MobileShowroomTrendingTag[]>(
+    [],
+  );
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -123,7 +127,7 @@ export function ShowroomScreen({
 
           const ratio = await loadImageRatio(imageUrl);
           return [post.id, ratio] as const;
-        })
+        }),
       );
 
       setImageRatios(Object.fromEntries(nextRatios));
@@ -167,7 +171,11 @@ export function ShowroomScreen({
     let rightHeight = 0;
 
     items.forEach((post) => {
-      const nextHeight = estimateCardHeight(post, imageRatios[post.id], isMarketplace);
+      const nextHeight = estimateCardHeight(
+        post,
+        imageRatios[post.id],
+        isMarketplace,
+      );
 
       if (leftHeight <= rightHeight) {
         left.push(post);
@@ -207,7 +215,10 @@ export function ShowroomScreen({
     <ScrollView
       contentContainerStyle={styles.content}
       refreshControl={
-        <RefreshControl refreshing={refreshing} onRefresh={() => void loadFeed(true)} />
+        <RefreshControl
+          refreshing={refreshing}
+          onRefresh={() => void loadFeed(true)}
+        />
       }
       showsVerticalScrollIndicator={false}
       onTouchStart={(event) => {
@@ -236,30 +247,65 @@ export function ShowroomScreen({
     >
       <View style={styles.segmentRow}>
         <Pressable
-          style={[styles.segmentButton, !isMarketplace && styles.segmentButtonActive]}
+          style={[
+            styles.segmentButton,
+            !isMarketplace && styles.segmentButtonActive,
+          ]}
           onPress={() => onChangeMode("showroom")}
         >
-          <Text style={[styles.segmentLabel, !isMarketplace && styles.segmentLabelActive]}>
+          <Text
+            style={[
+              styles.segmentLabel,
+              !isMarketplace && styles.segmentLabelActive,
+            ]}
+          >
             Showroom
           </Text>
         </Pressable>
         <Pressable
-          style={[styles.segmentButton, isMarketplace && styles.segmentButtonActive]}
+          style={[
+            styles.segmentButton,
+            isMarketplace && styles.segmentButtonActive,
+          ]}
           onPress={() => onChangeMode("marketplace")}
         >
-          <Text style={[styles.segmentLabel, isMarketplace && styles.segmentLabelActive]}>
+          <Text
+            style={[
+              styles.segmentLabel,
+              isMarketplace && styles.segmentLabelActive,
+            ]}
+          >
             Marketplace
           </Text>
         </Pressable>
       </View>
 
+      {onCreate && (
+        <Pressable
+          onPress={onCreate}
+          style={{
+            alignSelf: "flex-end",
+            margin: 12,
+            paddingVertical: 10,
+            paddingHorizontal: 16,
+            borderRadius: 24,
+            backgroundColor: colors.primary,
+          }}
+        >
+          <Text style={{ color: "#fff", fontWeight: "700" }}>
+            {isMarketplace ? "+ Sell an item" : "+ Share a showroom post"}
+          </Text>
+        </Pressable>
+      )}
       {!!errorMessage && <Text style={styles.inlineError}>{errorMessage}</Text>}
 
-      {(tagKey || carFilter) ? (
+      {tagKey || carFilter ? (
         <View style={styles.discoveryBanner}>
           <View style={styles.discoveryCopy}>
             <Text style={styles.discoveryTitle}>
-              {tagKey ? `Topic: #${tagKey}` : `Car: ${carFilter?.label || "Linked car"}`}
+              {tagKey
+                ? `Topic: #${tagKey}`
+                : `Car: ${carFilter?.label || "Linked car"}`}
             </Text>
             <Text style={styles.discoveryText}>
               {tagKey
@@ -283,7 +329,9 @@ export function ShowroomScreen({
         <View style={styles.trendingBlock}>
           <View style={styles.trendingHeader}>
             <Text style={styles.trendingTitle}>Trending Topics</Text>
-            <Text style={styles.trendingCopy}>Jump into current collector conversations.</Text>
+            <Text style={styles.trendingCopy}>
+              Jump into current collector conversations.
+            </Text>
           </View>
           <ScrollView
             horizontal
@@ -314,7 +362,10 @@ export function ShowroomScreen({
               const imageUrl = post.images?.[0]?.imageUrl || undefined;
               const price = formatPrice(post);
               const ratio = imageRatios[post.id] || 1;
-              const imageHeight = Math.max(160, Math.min(340, COLUMN_WIDTH / ratio));
+              const imageHeight = Math.max(
+                160,
+                Math.min(340, COLUMN_WIDTH / ratio),
+              );
 
               return (
                 <Pressable
@@ -322,7 +373,9 @@ export function ShowroomScreen({
                   style={[styles.postCard, isMarketplace && styles.marketCard]}
                   onPress={() => onOpenPost?.(post.id)}
                 >
-                  <View style={[styles.postImageFrame, { height: imageHeight }]}>
+                  <View
+                    style={[styles.postImageFrame, { height: imageHeight }]}
+                  >
                     {imageUrl ? (
                       <Image
                         source={{ uri: imageUrl }}
@@ -331,7 +384,9 @@ export function ShowroomScreen({
                       />
                     ) : (
                       <View style={styles.postImageFallback}>
-                        <Text style={styles.postImageFallbackText}>No Image</Text>
+                        <Text style={styles.postImageFallbackText}>
+                          No Image
+                        </Text>
                       </View>
                     )}
                     {isMarketplace ? (
@@ -362,9 +417,12 @@ export function ShowroomScreen({
 
                     {isMarketplace ? (
                       <>
-                        {!!price && <Text style={styles.postPrice}>{price}</Text>}
+                        {!!price && (
+                          <Text style={styles.postPrice}>{price}</Text>
+                        )}
                         <Text style={styles.postMeta} numberOfLines={1}>
-                          {(post.selling_details?.sellingStatus ||
+                          {(
+                            post.selling_details?.sellingStatus ||
                             post.selling_details?.selling_status ||
                             "available"
                           ).toUpperCase()}
@@ -375,7 +433,8 @@ export function ShowroomScreen({
                       </>
                     ) : (
                       <Text style={styles.postMeta}>
-                        {post.like_count || 0} likes · {post.comment_count || 0} comments
+                        {post.like_count || 0} likes · {post.comment_count || 0}{" "}
+                        comments
                       </Text>
                     )}
 
@@ -408,12 +467,22 @@ export function ShowroomScreen({
                               onChangeTagKey?.("");
                               onChangeCarFilter?.({
                                 id: car.id,
-                                label: car.title || car.originalId || car.brand || "Linked car",
+                                label:
+                                  car.title ||
+                                  car.originalId ||
+                                  car.brand ||
+                                  "Linked car",
                               });
                             }}
                           >
-                            <Text style={styles.discoveryChipText} numberOfLines={1}>
-                              {car.title || car.originalId || car.brand || "Linked car"}
+                            <Text
+                              style={styles.discoveryChipText}
+                              numberOfLines={1}
+                            >
+                              {car.title ||
+                                car.originalId ||
+                                car.brand ||
+                                "Linked car"}
                             </Text>
                           </Pressable>
                         ))}

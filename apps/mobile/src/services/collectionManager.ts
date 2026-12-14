@@ -4,86 +4,47 @@ import {
   MobileCollectionEntry,
   MobileCollectionMetadataResponse,
 } from "../types/collection";
-import { readStoredSession } from "./sessionStorage";
+import { apiJson } from "./apiClient";
 
-async function requestWithSession(
-  input: string,
-  init: RequestInit = {}
-): Promise<Response> {
-  const session = await readStoredSession();
-
-  return fetch(input, {
-    ...init,
-    headers: {
-      "Content-Type": "application/json",
-      ...(session?.idToken
-        ? {
-            Authorization: `Bearer ${session.idToken}`,
-          }
-        : {}),
-      ...(init.headers || {}),
-    },
-  });
-}
-
-async function extractErrorDetail(response: Response, fallback: string) {
-  const raw = await response.text();
-  if (!raw) {
-    return `${fallback} (HTTP ${response.status})`;
-  }
-
-  try {
-    const parsed = JSON.parse(raw);
-    const detail = parsed?.detail || parsed?.error || parsed?.message || parsed?.body;
-    if (detail) {
-      return `${fallback} (HTTP ${response.status}): ${detail}`;
-    }
-  } catch {
-    // fall through
-  }
-
-  return `${fallback} (HTTP ${response.status}): ${raw}`;
-}
+type CollectionMutationResponse = {
+  message: string;
+  data: {
+    created: Array<{ id: string; carId: string }>;
+    updated: Array<{ id: string; carId: string }>;
+  };
+};
 
 export async function fetchMobileCollectionMetadata(): Promise<MobileCollectionMetadataResponse> {
-  const response = await requestWithSession(
-    `${apiConfig.userApiBaseUrl}/collections?metadata=true`
+  return apiJson<MobileCollectionMetadataResponse>(
+    `${apiConfig.userApiBaseUrl}/collections?metadata=true`,
+    {
+      auth: "required",
+      fallbackMessage: "Failed to load collection metadata.",
+    }
   );
-
-  if (!response.ok) {
-    throw new Error(await extractErrorDetail(response, "Failed to load collection metadata."));
-  }
-
-  return response.json();
 }
 
 export async function fetchMobileCollectionByCar(
   carId: string
 ): Promise<MobileCollectionByCarResponse> {
-  const response = await requestWithSession(
-    `${apiConfig.userApiBaseUrl}/collections?carId=${encodeURIComponent(carId)}`
+  return apiJson<MobileCollectionByCarResponse>(
+    `${apiConfig.userApiBaseUrl}/collections?carId=${encodeURIComponent(carId)}`,
+    {
+      auth: "required",
+      fallbackMessage: "Failed to load collection details.",
+    }
   );
-
-  if (!response.ok) {
-    throw new Error(await extractErrorDetail(response, "Failed to load collection details."));
-  }
-
-  return response.json();
 }
 
 export async function upsertMobileCollectionEntries(
   items: MobileCollectionEntry[]
-): Promise<{ message: string; data: { created: Array<{ id: string; carId: string }>; updated: Array<{ id: string; carId: string }> } }> {
-  const response = await requestWithSession(`${apiConfig.userApiBaseUrl}/collections`, {
+): Promise<CollectionMutationResponse> {
+  return apiJson<CollectionMutationResponse>(`${apiConfig.userApiBaseUrl}/collections`, {
+    auth: "required",
+    fallbackMessage: "Failed to save collection changes.",
     method: "POST",
     body: JSON.stringify({ items }),
   });
-
-  if (!response.ok) {
-    throw new Error(await extractErrorDetail(response, "Failed to save collection changes."));
-  }
-
-  return response.json();
 }
 
 export async function deleteMobileCollectionEntry(carId: string, itemId: string) {
@@ -91,14 +52,12 @@ export async function deleteMobileCollectionEntry(carId: string, itemId: string)
   searchParams.set("carId", carId);
   searchParams.set("itemId", itemId);
 
-  const response = await requestWithSession(
+  return apiJson<unknown>(
     `${apiConfig.userApiBaseUrl}/collections?${searchParams.toString()}`,
-    { method: "DELETE" }
+    {
+      auth: "required",
+      fallbackMessage: "Failed to delete this collection entry.",
+      method: "DELETE",
+    }
   );
-
-  if (!response.ok) {
-    throw new Error(await extractErrorDetail(response, "Failed to delete this collection entry."));
-  }
-
-  return response.json();
 }

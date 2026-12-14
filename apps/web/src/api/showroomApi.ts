@@ -40,7 +40,7 @@ export const listShowroomPosts = async (params?: {
     minPrice?: number;
     maxPrice?: number;
     shippingSupported?: boolean;
-    sellingStatus?: "available" | "pending" | "sold";
+    sellingStatus?: "available" | "pending" | "sold" | "unavailable";
 }): Promise<ShowroomPostListResponse> => {
     const response = await api.get("/showroom", { params });
     return response.data;
@@ -59,7 +59,7 @@ export const listShowroomFeed = async (
         minPrice?: number;
         maxPrice?: number;
         shippingSupported?: boolean;
-        sellingStatus?: "available" | "pending" | "sold";
+        sellingStatus?: "available" | "pending" | "sold" | "unavailable";
     },
 ): Promise<ShowroomPostListResponse> => {
     const response = await api.get(`/showroom/feed/${feedMode}`, { params });
@@ -111,7 +111,7 @@ export const updateShowroomPost = async (
 
 export const updateShowroomSellingStatus = async (
     postId: string,
-    payload: { sellingStatus: "available" | "pending" | "sold" },
+    payload: { sellingStatus: "available" | "pending" | "sold" | "unavailable" },
     idToken?: string,
 ): Promise<ShowroomPost> => {
     const response = await api.post(`/showroom/${postId}/selling-status`, payload, {
@@ -229,5 +229,12 @@ export const reportShowroomComment = async (
     const response = await api.post(`/showroom/comments/${commentId}/reports`, payload, {
         headers: getBearerAuthHeaders(idToken),
     });
+    return response.data;
+};
+
+export async function getListingOrigin(id:string):Promise<{country:"CA";province:string;postalCode:string}>{return (await api.get(`/showroom/${id}/selling-origin`)).data;}
+
+export const listSavedSellingPosts = async (params?: {limit?: number; offset?: number; postIds?: string}): Promise<ShowroomPostListResponse> => {
+    const response = await api.get('/showroom/saved/selling', {params});
     return response.data;
 };

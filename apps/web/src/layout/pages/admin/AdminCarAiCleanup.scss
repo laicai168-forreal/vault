@@ -1,0 +1,272 @@
+.admin-car-ai-cleanup-page {
+    padding: 2rem;
+    color: var(--color-font-main);
+
+    .admin-car-ai-cleanup-card,
+    .admin-car-ai-cleanup-alert,
+    .admin-car-ai-cleanup-summary,
+    .admin-car-ai-cleanup-results,
+    .admin-car-ai-cleanup-duplicates {
+        background: #fff;
+        border: 1px solid #d0d0d0;
+        border-radius: 4px;
+        margin-bottom: 1rem;
+    }
+
+    .admin-car-ai-cleanup-header,
+    .admin-car-ai-cleanup-form-row,
+    .admin-car-ai-cleanup-toggle-grid,
+    .admin-car-ai-cleanup-actions,
+    .admin-car-ai-cleanup-summary-grid {
+        display: grid;
+        gap: 1rem;
+    }
+
+    .admin-car-ai-cleanup-card {
+        padding: 1.25rem;
+    }
+
+    .admin-car-ai-cleanup-header {
+        grid-template-columns: minmax(0, 1fr) auto;
+        align-items: start;
+
+        h1 {
+            margin: 0 0 0.5rem;
+        }
+
+        p {
+            margin: 0;
+            line-height: 1.5;
+            max-width: 52rem;
+        }
+    }
+
+    .admin-car-ai-cleanup-form-row {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        align-items: end;
+    }
+
+    .admin-car-ai-cleanup-toggle-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        margin-top: 0.75rem;
+    }
+
+    .admin-car-ai-cleanup-toggle {
+        display: flex;
+        gap: 0.65rem;
+        align-items: center;
+        min-height: 46px;
+        padding: 0.85rem 1rem;
+        border: 1px solid #d7d7d7;
+        border-radius: 4px;
+        background: #fafafa;
+
+        input {
+            margin: 0;
+        }
+
+        span {
+            display: block;
+            font-weight: 600;
+        }
+
+        small {
+            display: block;
+            color: #666;
+            margin-top: 0.15rem;
+        }
+    }
+
+    .admin-car-ai-cleanup-actions {
+        grid-template-columns: auto auto 1fr;
+        align-items: center;
+        margin-top: 1rem;
+    }
+
+    .admin-car-ai-cleanup-alert {
+        padding: 1rem 1.25rem;
+    }
+
+    .admin-car-ai-cleanup-alert.error {
+        color: #9d2222;
+        background: #fff1f1;
+    }
+
+    .admin-car-ai-cleanup-alert.success {
+        color: #1e5d2d;
+        background: #edf9f0;
+    }
+
+    .admin-car-ai-cleanup-summary {
+        padding: 1.25rem;
+    }
+
+    .admin-car-ai-cleanup-summary-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        margin-top: 1rem;
+    }
+
+    .admin-car-ai-cleanup-summary-item {
+        padding: 0.9rem 1rem;
+        border: 1px solid #e0e0e0;
+        border-radius: 4px;
+        background: #fafafa;
+
+        strong {
+            display: block;
+            font-size: 1.15rem;
+            margin-bottom: 0.25rem;
+        }
+
+        span {
+            color: #666;
+            font-size: 0.92rem;
+        }
+    }
+
+    .admin-car-ai-cleanup-duplicates,
+    .admin-car-ai-cleanup-results {
+        overflow: hidden;
+    }
+
+    .admin-car-ai-cleanup-brand-picker {
+        margin-top: 1rem;
+        padding: 1rem;
+        border: 1px solid #e0e0e0;
+        border-radius: 4px;
+        background: #fcfcfc;
+    }
+
+    .admin-car-ai-cleanup-brand-picker-header {
+        display: flex;
+        justify-content: space-between;
+        gap: 1rem;
+        align-items: center;
+        margin-bottom: 0.75rem;
+    }
+
+    .admin-car-ai-cleanup-brand-picker-actions {
+        display: flex;
+        align-items: center;
+        gap: 0.75rem;
+    }
+
+    .admin-car-ai-cleanup-brand-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
+        gap: 0.6rem;
+        max-height: 16rem;
+        overflow-y: auto;
+        padding-top: 0.25rem;
+    }
+
+    .admin-car-ai-cleanup-brand-option {
+        display: flex;
+        gap: 0.6rem;
+        align-items: center;
+        padding: 0.7rem 0.85rem;
+        border: 1px solid #dfdfdf;
+        border-radius: 4px;
+        background: #fff;
+        cursor: pointer;
+
+        input {
+            margin: 0;
+        }
+    }
+
+    .admin-car-ai-cleanup-brand-option.selected {
+        border-color: #6e8a4d;
+        background: #f3f9ea;
+    }
+
+    .admin-car-ai-cleanup-section-title {
+        margin: 0;
+        padding: 1rem 1.25rem;
+        border-bottom: 1px solid #e2e2e2;
+        background: #f6f6f6;
+    }
+
+    .admin-car-ai-cleanup-duplicate-list {
+        padding: 1rem 1.25rem;
+        display: grid;
+        gap: 0.85rem;
+    }
+
+    .admin-car-ai-cleanup-duplicate-item {
+        padding: 0.85rem 1rem;
+        border: 1px solid #e1e1e1;
+        border-radius: 4px;
+        background: #fff;
+    }
+
+    .admin-car-ai-cleanup-results-table {
+        overflow-x: auto;
+    }
+
+    .admin-car-ai-cleanup-results-table table {
+        width: 100%;
+        border-collapse: collapse;
+        min-width: 980px;
+    }
+
+    .admin-car-ai-cleanup-results-table th,
+    .admin-car-ai-cleanup-results-table td {
+        padding: 0.85rem 1rem;
+        border-bottom: 1px solid #e2e2e2;
+        vertical-align: top;
+        text-align: left;
+    }
+
+    .admin-car-ai-cleanup-results-table th {
+        background: #f6f6f6;
+        font-size: 0.92rem;
+    }
+
+    .admin-car-ai-cleanup-results-table tr:last-child td {
+        border-bottom: none;
+    }
+
+    .admin-car-ai-cleanup-pill {
+        display: inline-flex;
+        align-items: center;
+        padding: 0.28rem 0.55rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 700;
+        background: #efefef;
+        color: #333;
+        margin-bottom: 0.4rem;
+    }
+
+    .admin-car-ai-cleanup-pill.applied {
+        background: #e9f7ec;
+        color: #1e5d2d;
+    }
+
+    .admin-car-ai-cleanup-pill.skipped {
+        background: #f3f3f3;
+        color: #555;
+    }
+
+    .admin-car-ai-cleanup-muted {
+        color: #666;
+        font-size: 0.9rem;
+    }
+
+    code {
+        white-space: pre-wrap;
+        word-break: break-word;
+    }
+
+    @media (max-width: 900px) {
+        .admin-car-ai-cleanup-header,
+        .admin-car-ai-cleanup-form-row,
+        .admin-car-ai-cleanup-toggle-grid,
+        .admin-car-ai-cleanup-actions,
+        .admin-car-ai-cleanup-summary-grid,
+        .admin-car-ai-cleanup-brand-picker-header {
+            grid-template-columns: 1fr;
+        }
+    }
+}

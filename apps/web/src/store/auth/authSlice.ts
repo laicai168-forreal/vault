@@ -6,6 +6,7 @@ import {
     CognitoRefreshToken,
 } from 'amazon-cognito-identity-js';
 import { confirmSignUpService, forgetPassword, refreshSessionService, resendConfirmationService, signInService, signOutService, signUpService, verifyCodeAndSetNewPassword } from './cognitoServices';
+import {clearCart} from '../../shopping/cart';
 
 export interface AuthState {
     isAuthenticated: boolean,
@@ -24,6 +25,7 @@ export interface AuthState {
     loading: boolean,
     error: string | null,
     showLoginModal?: boolean,
+    loginReturnTo?: string,
 }
 
 export interface SignInData {
@@ -103,9 +105,11 @@ export const signIn = createAsyncThunk(
 export const signOut = createAsyncThunk(
     'auth/signout',
     async ({ userId }: SignOutData, { rejectWithValue }) => {
+        clearCart();
+        localStorage.removeItem('@malo_auth');
         try {
             const authData = await signOutService(userId);
-            localStorage.setItem('@malo_auth', '{}');
+            localStorage.removeItem('@malo_auth');
             return authData;
         } catch (error: any) {
             return rejectWithValue(error.message);
@@ -193,12 +197,14 @@ const checkLocalAuthAction = (state: AuthState) => {
     state.isAuthenticated = !!localAuthData;
 }
 
-const showLoginModalAction = (state: AuthState) => {
+const showLoginModalAction = (state: AuthState, action: PayloadAction<string | undefined>) => {
     state.showLoginModal = true;
+    state.loginReturnTo = action.payload;
 }
 
 const hideLoginModalAction = (state: AuthState) => {
     state.showLoginModal = false;
+    state.loginReturnTo = undefined;
 }
 
 const clearAuthErrorAction = (state: AuthState) => {

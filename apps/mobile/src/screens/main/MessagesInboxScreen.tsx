@@ -81,6 +81,7 @@ export function MessagesInboxScreen({
     }
 
     if (
+      realtimeEvent.type !== "message.sync" &&
       realtimeEvent.type !== "message.updated" &&
       realtimeEvent.type !== "conversation.read" &&
       realtimeEvent.type !== "conversation.transaction_status_updated"

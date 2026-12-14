@@ -1,9 +1,23 @@
-import { createBrowserRouter } from "react-router-dom";
-import Home from "../layout/pages/Home";
+import AdminDashboard from '../observability/AdminDashboard';
+import SavedItemsPage from '../shopping/SavedItemsPage';
+import SellerPaymentReviews from '../shopping/SellerPaymentReviews';
+import FeedbackPage from '../shopping/FeedbackPage';
+import OrderReports from '../shopping/OrderReports';
+import PaymentRecoveryPage from "../shopping/PaymentRecoveryPage";
+import ConnectedOperationsPage from "../shopping/ConnectedOperationsPage";
+import OrdersPage from "../shopping/OrdersPage";
+import OrderDetailPage from "../shopping/OrderDetailPage";
+import SellerSetupPage from "../shopping/SellerSetupPage";
+import SalesDashboardPage from "../shopping/SalesDashboardPage";
+import HowItWorksPage from "../shopping/HowItWorksPage";
+import CartPage from "../shopping/CartPage";
+import CheckoutPage from "../shopping/CheckoutPage";
+import { createBrowserRouter, Navigate } from "react-router-dom";
 import Settings from "../layout/pages/Settings";
 import Account from "../layout/pages/Account";
 import Login from "../layout/auth/Login";
 import ProtectedLayout from "../layout/ProtectedLayout";
+import RequireAuth from "../layout/RequireAuth";
 import CreateAccount from "../layout/auth/CreateAccount";
 import ConfirmRegitstration from "../layout/auth/ConfirmRegitstration";
 import Brands from "../layout/pages/Brands";
@@ -38,6 +52,7 @@ import AdminUserRoles from "../layout/pages/admin/AdminUserRoles";
 import AdminHotWheelsStaging from "../layout/pages/admin/AdminHotWheelsStaging";
 import AdminHotWheelsStagingDetail from "../layout/pages/admin/AdminHotWheelsStagingDetail";
 import AdminHotWheelsStagingJob from "../layout/pages/admin/AdminHotWheelsStagingJob";
+import AdminCarAiCleanup from "../layout/pages/admin/AdminCarAiCleanup";
 import CarChangeRequests from "../layout/pages/user/CarChangeRequests";
 import GeneralError from "../layout/pages/GeneralError";
 
@@ -47,16 +62,21 @@ const router = createBrowserRouter([
     element: <ProtectedLayout />,
     errorElement: <GeneralError />,
     children: [
-      { index: true, element: <Home /> },
+      { index: true, element: <Navigate to="/marketplace" replace /> },
       { path: "login", element: <Login /> },
       { path: "register", element: <CreateAccount /> },
       { path: "confirm_registration", element: <ConfirmRegitstration /> },
       { path: "forget_password", element: <ForgetPassword /> },
-      { path: "home", element: <Home /> },
-      { path: "cars", element: <Cars /> },
-      { path: "cars/edit", element: <CarEditor /> },
+      { path: "home", element: <Navigate to="/marketplace" replace /> },
+      { path: "saved-items", element: <RequireAuth><SavedItemsPage /></RequireAuth> },
+      { path: "how-it-works", element: <HowItWorksPage /> },
+      { path: "order-reports", element: <RequireAuth><main className="shopping-page"><OrderReports/></main></RequireAuth> },
+      { path: "cars", element: <RequireAuth><Cars /></RequireAuth> },
+      { path: "cars/edit", element: <RequireAuth><CarEditor /></RequireAuth> },
       { path: "cars/requests", element: <CarChangeRequests /> },
+      { path: "admin/dashboard", element: <RequireAuth><AdminDashboard /></RequireAuth> },
       { path: "admin/cars", element: <AdminCars /> },
+      { path: "admin/cars/ai-cleanup", element: <AdminCarAiCleanup /> },
       { path: "admin/users", element: <AdminUserRoles /> },
       { path: "admin/car-requests", element: <AdminCarRequests /> },
       { path: "admin/car-requests/review", element: <AdminCarRequestReview /> },
@@ -75,11 +95,25 @@ const router = createBrowserRouter([
       { path: "users/:userId/reviews", element: <UserReviewsPage /> },
       { path: "users/:userId/network", element: <UserConnections /> },
       { path: "orders", element: <OrderHistory /> },
-      { path: "messages", element: <MessageCenter /> },
+      { path: "messages", element: <RequireAuth><MessageCenter /></RequireAuth> },
       { path: "showroom", element: <ShowroomFeed /> },
+      { path: "feedback", element: <FeedbackPage/> },
+      {path:"seller-payment-reviews",element:<RequireAuth><SellerPaymentReviews/></RequireAuth>},
+      { path: "feedback/review", element: <RequireAuth><FeedbackPage admin/></RequireAuth> },
       { path: "marketplace", element: <Marketplace /> },
-      { path: "showroom/create", element: <ShowroomCreate /> },
-      { path: "showroom/:postId/edit", element: <ShowroomCreate /> },
+      { path: "cart", element: <CartPage /> },
+      { path: "payment-recovery", element: <RequireAuth><PaymentRecoveryPage /></RequireAuth> },
+      { path: "connected-payment-recovery", element: <RequireAuth><ConnectedOperationsPage /></RequireAuth> },
+      { path: "purchases", element: <RequireAuth><OrdersPage /></RequireAuth> },
+      { path: "purchases/:orderId", element: <RequireAuth><OrderDetailPage /></RequireAuth> },
+      { path: "seller-setup", element: <RequireAuth><SellerSetupPage /></RequireAuth> },
+      { path: "sales", element: <RequireAuth><SalesDashboardPage /></RequireAuth> },
+      { path: "checkout", element: <RequireAuth><CheckoutPage /></RequireAuth> },
+      { path: "showroom/create", element: <RequireAuth><ShowroomCreate key="showroom" /></RequireAuth> },
+      { path: "marketplace/create", element: <RequireAuth><ShowroomCreate key="selling" /></RequireAuth> },
+      { path: "marketplace/:postId/edit", element: <RequireAuth><ShowroomCreate key="selling-edit" /></RequireAuth> },
+      { path: "marketplace/:postId", element: <ShowroomDetail /> },
+      { path: "showroom/:postId/edit", element: <RequireAuth><ShowroomCreate /></RequireAuth> },
       { path: "showroom/:postId", element: <ShowroomDetail /> },
       { path: "crawlers", element: <Crawlers /> },
       { path: "crawlers/mini_gt", element: <MGTCrawlHelper /> },

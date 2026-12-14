@@ -1,3 +1,6 @@
+import ChatPhotoPicker,{DraftPhoto} from '../../../components/ChatPhotoPicker';
+import PurchasePanel from '../../../shopping/PurchasePanel';
+import BundleChatContext from "../../../shopping/BundleChatContext";
 import "./MessageCenter.scss";
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -43,6 +46,7 @@ const MessageCenter = () => {
     const [sending, setSending] = useState(false);
     const [loadingOlder, setLoadingOlder] = useState(false);
     const [messageText, setMessageText] = useState("");
+    const [draftPhotos,setDraftPhotos]=useState<DraftPhoto[]>([]),[uploadingPhotos,setUploadingPhotos]=useState(false);
     const [error, setError] = useState<string | null>(null);
     const [draftConversationItem, setDraftConversationItem] = useState<DirectConversationListItem | null>(null);
     const [showroomContextPost, setShowroomContextPost] = useState<ShowroomPost | null>(null);
@@ -66,6 +70,8 @@ const MessageCenter = () => {
     const selectedUserId = searchParams.get("userId") || "";
     const selectedConversationId = searchParams.get("conversationId") || "";
     const showroomPostId = searchParams.get("showroomPostId") || "";
+    const orderId=searchParams.get("orderId")||"";
+    const bundle=searchParams.get("bundle")||"";
 
     const conversationItems = useMemo(() => {
         if (!draftConversationItem) {
@@ -133,8 +139,7 @@ const MessageCenter = () => {
         try {
             const response = showroomPostId
                 ? await getShowroomTransactionConversation(showroomPostId, userId, {
-                    limit: THREAD_PAGE_SIZE,
-                    before,
+                    limit: THREAD_PAGE_SIZE, before, orderId:orderId||undefined, bundle:bundle||undefined,
                 })
                 : await getDirectConversation(userId, {
                     limit: THREAD_PAGE_SIZE,
@@ -157,7 +162,7 @@ const MessageCenter = () => {
             });
             if (markRead && response.unreadCount > 0) {
                 if (showroomPostId) {
-                    await markShowroomTransactionRead(showroomPostId, userId);
+                    await markShowroomTransactionRead(showroomPostId, userId, undefined, {orderId:orderId||undefined,bundle:bundle||undefined});
                 } else {
                     await markDirectConversationRead(userId);
                 }
@@ -176,7 +181,7 @@ const MessageCenter = () => {
                 setLoadingThread(false);
             }
         }
-    }, [markConversationAsRead, showroomPostId]);
+    }, [markConversationAsRead, showroomPostId, orderId, bundle]);
 
     useEffect(() => {
         prependScrollRestoreRef.current = null;
@@ -189,12 +194,12 @@ const MessageCenter = () => {
         if (!selectedUserId) return;
 
         const handleMessageEvent = (event: Event) => {
-            const customEvent = event as CustomEvent<{ partnerUserId?: string; conversationId?: string; showroomPostId?: string }>;
+            const customEvent = event as CustomEvent<{ type?: string; partnerUserId?: string; conversationId?: string; showroomPostId?: string }>;
             const matchesConversation = selectedConversation?.conversationId
                 ? customEvent.detail?.conversationId === selectedConversation.conversationId
                 : customEvent.detail?.partnerUserId === selectedUserId;
             const matchesContext = showroomPostId ? customEvent.detail?.showroomPostId === showroomPostId : true;
-            if (matchesConversation && matchesContext) {
+            if (customEvent.detail?.type === "message.sync" || (matchesConversation && matchesContext)) {
                 loadThread(selectedUserId, {
                     silent: true,
                     markRead: document.visibilityState === "visible",
@@ -235,6 +240,9 @@ const MessageCenter = () => {
                 const next = new URLSearchParams(prev);
                 next.set("userId", conversations[0].partnerUserId);
                 next.set("conversationId", conversations[0].conversationId);
+                next.delete("orderId");next.delete("bundle");
+                if(conversations[0].showroomContext?.orderId)next.set("orderId",conversations[0].showroomContext.orderId);
+                if(conversations[0].showroomContext?.bundleItems?.length)next.set("bundle",conversations[0].showroomContext.bundleItems.map(p=>p.postId).join(','));
                 if (conversations[0].showroomContext?.postId) {
                     next.set("showroomPostId", conversations[0].showroomContext.postId);
                 } else {
@@ -371,11 +379,16 @@ const MessageCenter = () => {
         };
     }, [conversations, currentUser?.id, selectedUserId, showroomContextPost, showroomPostId]);
 
+    useEffect(()=>{setMessageText('');setDraftPhotos([]);setUploadingPhotos(false);},[selectedUserId,showroomPostId,orderId,bundle]);
+
     const handleSelectConversation = (item: DirectConversationListItem) => {
         setSearchParams((prev) => {
             const next = new URLSearchParams(prev);
             next.set("userId", item.partnerUserId);
             next.set("conversationId", item.conversationId);
+            next.delete("orderId");next.delete("bundle");
+            if(item.showroomContext?.orderId)next.set("orderId",item.showroomContext.orderId);
+            if(item.showroomContext?.bundleItems?.length)next.set("bundle",item.showroomContext.bundleItems.map(p=>p.postId).join(','));
             if (item.showroomContext?.postId) {
                 next.set("showroomPostId", item.showroomContext.postId);
             } else {
@@ -386,10 +399,10 @@ const MessageCenter = () => {
     };
 
     const handleSendMessage = useAuthAction(async () => {
-        if (!selectedUserId) return;
+        if (!selectedUserId||uploadingPhotos||sending) return;
 
         const trimmed = messageText.trim();
-        if (!trimmed) {
+        if (!trimmed&&!draftPhotos.length) {
             setError("Message text is required.");
             return;
         }
@@ -403,14 +416,14 @@ const MessageCenter = () => {
 
         try {
             const updatedConversation = showroomPostId
-                ? await sendShowroomTransactionMessage(showroomPostId, selectedUserId, { text: trimmed })
-                : await sendDirectMessage(selectedUserId, { text: trimmed });
+                ? await sendShowroomTransactionMessage(showroomPostId, selectedUserId, { text: trimmed,imageIds:draftPhotos.map(p=>p.id), orderId:orderId||undefined, bundlePostIds:bundle?bundle.split(','):undefined })
+                : await sendDirectMessage(selectedUserId, { text: trimmed,imageIds:draftPhotos.map(p=>p.id) });
             setSelectedConversation({
                 ...updatedConversation,
                 unreadCount: 0,
             });
             setDraftConversationItem(null);
-            setMessageText("");
+            setMessageText("");setDraftPhotos([]);
             markConversationAsRead(
                 selectedUserId,
                 updatedConversation.conversationId,
@@ -480,7 +493,7 @@ const MessageCenter = () => {
     const handleComposerKeyDown = (event: React.KeyboardEvent<HTMLTextAreaElement>) => {
         if (event.key === "Enter" && !event.shiftKey) {
             event.preventDefault();
-            if (!sending && !loadingThread && selectedConversation?.canSend) {
+            if (!sending && !uploadingPhotos && !loadingThread && selectedConversation?.canSend) {
                 handleSendMessage();
             }
         }
@@ -653,7 +666,10 @@ const MessageCenter = () => {
                                 )}
                             </div>
 
-                            {!!(selectedConversation?.showroomContext || showroomContextPost) && (
+                            {!!(bundle||orderId||selectedConversation?.showroomContext?.bundleItems?.length) && selectedUserId && <BundleChatContext value={bundle} sellerId={selectedUserId} viewerId={currentUser?.id} orderId={orderId||selectedConversation?.showroomContext?.orderId||undefined} items={selectedConversation?.showroomContext?.bundleItems} lastMessageId={selectedConversation?.messages?.slice(-1)[0]?.id} emptyDraft={!messageText.trim()} onDraft={setMessageText}/> }
+
+                            {showroomContextPost?.post_type==='selling' && !(bundle||orderId||selectedConversation?.showroomContext?.orderId) && <PurchasePanel post={showroomContextPost} hideChat/>}
+                            {!(bundle||orderId||selectedConversation?.showroomContext?.bundleItems?.length) && !!(selectedConversation?.showroomContext || showroomContextPost) && (
                                 <div className="message-center-context-card">
                                     <div className="message-center-context-image">
                                         <CImage
@@ -673,8 +689,8 @@ const MessageCenter = () => {
                                         )}
                                         <p>
                                             {selectedConversation?.conversationType === "showroom_transaction"
-                                                ? "This is a product-tied marketplace chat. Seller status is managed here for now, while payment, shipping, and tracking come in later versions."
-                                                : "This conversation started from a showroom selling post. Payment, shipping, and tracking will be handled in later versions."}
+                                                ? "This is a product-tied marketplace chat. Use the order page for quotes, payment, shipping and tracking."
+                                                : "This conversation started from a showroom selling post. Open the purchase order to manage quotes, payment and delivery."}
                                         </p>
                                     </div>
                                     {selectedConversation?.conversationType === "showroom_transaction" && (
@@ -769,6 +785,7 @@ const MessageCenter = () => {
                                 className="message-center-thread"
                                 onScroll={handleThreadScroll}
                             >
+                                {(orderId||selectedConversation?.conversationType==='showroom_transaction')&&<div className="garajoy-chat-notice"><strong>Garajoy</strong><p>{orderId||selectedConversation?.showroomContext?.orderId?'This chat was created for a purchase request.':'This chat is about the attached listing.'} Say hello and discuss the item and delivery politely. Keep payment in Garajoy; you can report harassment or suspicious behaviour from the order.</p></div>}
                                 {loadingOlder && (
                                     <div className="message-center-history-loading">
                                         Loading older messages...
@@ -782,12 +799,13 @@ const MessageCenter = () => {
                                         return (
                                             <div
                                                 key={message.id}
-                                                className={`message-center-bubble ${isMine ? "mine" : "theirs"}`}
+                                                className={`message-center-bubble ${message.systemKind ? "system" : isMine ? "mine" : "theirs"}`}
                                             >
                                                 <span className="message-center-author">
-                                                    {isMine ? "You" : selectedSummary?.partner?.username || "Collector"}
+                                                    {message.systemKind ? "Garajoy" : isMine ? "You" : selectedSummary?.partner?.username || "Collector"}
                                                 </span>
-                                                <p>{message.text}</p>
+                                                <p>{message.text.split(/(https?:\/\/[^\s]+)/g).map((part,i)=>/^https?:\/\//.test(part)?<a key={i} href={part} target="_blank" rel="noopener noreferrer">{part}</a>:part)}</p>
+                                                {!!message.images?.length&&<div className="chat-message-photos">{message.images.map(photo=>photo.expired?<p key={photo.id} className="shopping-muted">Photo expired after 90 days.</p>:<a key={photo.id} href={photo.url} target="_blank" rel="noopener noreferrer"><img src={photo.url} alt="Photo shared in chat" loading="lazy" referrerPolicy="no-referrer"/><small>Open photo · kept until {photo.expiresAt?new Date(photo.expiresAt).toLocaleDateString():'90 days'}</small></a>)}</div>}
                                                 <time>{new Date(message.createdAt).toLocaleString()}</time>
                                             </div>
                                         );
@@ -800,6 +818,7 @@ const MessageCenter = () => {
                             </div>
 
                             <div className="message-center-compose">
+                                {selectedUserId&&<ChatPhotoPicker key={[selectedUserId,showroomPostId,orderId,bundle].join(':')} targetUserId={selectedUserId} postId={showroomPostId||undefined} orderId={orderId||undefined} bundle={bundle||undefined} value={draftPhotos} onChange={setDraftPhotos} onBusy={setUploadingPhotos} disabled={sending||loadingThread||!selectedConversation?.canSend}/>}
                                 <CInfoBlock type="error" show={!!selectedConversation?.lockReason}>
                                     {selectedConversation?.lockReason}
                                 </CInfoBlock>
@@ -816,7 +835,7 @@ const MessageCenter = () => {
                                     }
                                     tip={`${messageText.length}/${MAX_MESSAGE_LENGTH} characters`}
                                     maxLength={MAX_MESSAGE_LENGTH}
-                                    disabled={sending || loadingThread || !selectedConversation?.canSend}
+                                    disabled={sending || uploadingPhotos || loadingThread || !selectedConversation?.canSend}
                                     onKeyDown={handleComposerKeyDown}
                                     inputRef={composerInputRef}
                                 />
@@ -825,12 +844,12 @@ const MessageCenter = () => {
                                         {selectedConversation?.mode === "friend"
                                             ? "Text messaging is open for friends. Media comes in a later phase."
                                             : selectedConversation?.conversationType === "showroom_transaction"
-                                                ? "Marketplace chats are item-specific and stay text-only for now."
-                                                : "Non-friend threads stay text-only and follow the one-intro unlock rule."}
+                                                ? "Share item details and packaging photos here. Keep payment in Garajoy."
+                                                : "Non-friend threads follow the one-intro unlock rule. Share relevant photos only."}
                                     </span>
                                     <CButton
                                         onClick={handleSendMessage}
-                                        disabled={sending || loadingThread || !selectedConversation?.canSend}
+                                        disabled={sending || uploadingPhotos || loadingThread || !selectedConversation?.canSend}
                                     >
                                         {sending ? "Sending..." : "Send"}
                                     </CButton>

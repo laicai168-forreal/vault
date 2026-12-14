@@ -4,6 +4,7 @@ import {
   ActivityIndicator,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -100,6 +101,7 @@ export function MessageThreadScreen({
   const [expandedMessageId, setExpandedMessageId] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView | null>(null);
 
+  const purchaseId = conversationItem.orderId || conversationItem.showroomContext?.orderId;
   const isTransaction = !!conversationItem.showroomContext?.postId;
 
   const loadThread = async (
@@ -125,7 +127,7 @@ export function MessageThreadScreen({
         ? await fetchMobileShowroomConversation(
             conversationItem.showroomContext.postId,
             conversationItem.partnerUserId,
-            { limit: THREAD_PAGE_SIZE, before }
+            { limit: THREAD_PAGE_SIZE, before, orderId: conversationItem.orderId || conversationItem.showroomContext?.orderId || undefined }
           )
         : await fetchMobileDirectConversation(conversationItem.partnerUserId, {
             limit: THREAD_PAGE_SIZE,
@@ -152,7 +154,8 @@ export function MessageThreadScreen({
         if (isTransaction && conversationItem.showroomContext?.postId) {
           await markMobileShowroomConversationRead(
             conversationItem.showroomContext.postId,
-            conversationItem.partnerUserId
+            conversationItem.partnerUserId,
+            conversationItem.orderId || conversationItem.showroomContext?.orderId || undefined
           );
         } else {
           await markMobileDirectConversationRead(conversationItem.partnerUserId);
@@ -185,11 +188,12 @@ export function MessageThreadScreen({
       return;
     }
 
-    if (realtimeEvent.conversationId !== conversationItem.conversationId) {
+    if (realtimeEvent.type !== "message.sync" && realtimeEvent.conversationId !== conversationItem.conversationId) {
       return;
     }
 
     if (
+      realtimeEvent.type !== "message.sync" &&
       realtimeEvent.type !== "message.updated" &&
       realtimeEvent.type !== "conversation.read" &&
       realtimeEvent.type !== "conversation.transaction_status_updated"
@@ -226,7 +230,8 @@ export function MessageThreadScreen({
         ? await sendMobileShowroomMessage(
             conversationItem.showroomContext.postId,
             conversationItem.partnerUserId,
-            trimmed
+            trimmed,
+            conversationItem.orderId || conversationItem.showroomContext?.orderId || undefined
           )
         : await sendMobileDirectMessage(conversationItem.partnerUserId, trimmed);
 
@@ -409,8 +414,11 @@ export function MessageThreadScreen({
             </View>
           </View>
 
+          {purchaseId ? <Pressable style={styles.statusChip} onPress={() => void Linking.openURL(`https://garajoy.com/purchases/${purchaseId}`)}>
+            <Text style={styles.statusChipText}>Open purchase request and delivery quote ↗</Text>
+          </Pressable> : null}
           <View style={styles.contextActionsRow}>
-            {conversation.canSellerUpdateTransactionStatus ? (
+            {conversation.canSellerUpdateTransactionStatus && !purchaseId ? (
               <View style={styles.statusRow}>
                 {(["available", "pending", "sold"] as const).map((status) => {
                   const active = activeStatus === status;

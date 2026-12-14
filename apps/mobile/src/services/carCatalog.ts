@@ -1,5 +1,5 @@
 import { apiConfig } from "../config/api";
-import { readStoredSession } from "../services/sessionStorage";
+import { apiJson } from "./apiClient";
 import {
   MobileBrand,
   MobileCar,
@@ -36,36 +36,23 @@ type MobileCollectionListResponse = {
   }>;
 };
 
-const CAR_CDN_BASE_URL = "https://d1iyu83jkaexuj.cloudfront.net";
-
-const buildSizedUrl = (path: string, width?: number) =>
-  `${CAR_CDN_BASE_URL}/${path}${width ? `?width=${width}` : ""}`;
-
-export const getMobileCarImageUrl = (s3Url?: string | null, width?: number) => {
+export const getMobileCarImageUrl = (s3Url?: string | null, _width?: number) => {
   if (!s3Url) {
     return undefined;
   }
 
   try {
     const parsed = new URL(s3Url);
-    const objectKey = parsed.pathname.replace(/^\/+/, "");
-    if (!objectKey) {
-      return undefined;
-    }
-    return buildSizedUrl(objectKey, width);
+    // The API controls image delivery; signatures must survive unchanged.
+    return parsed.protocol === "https:" || parsed.protocol === "http:" ? s3Url : undefined;
   } catch {
-    const objectKey = s3Url.replace(/^\/+/, "");
-    if (!objectKey) {
-      return undefined;
-    }
-    return buildSizedUrl(objectKey, width);
+    return undefined;
   }
 };
 
 export async function fetchMobileCars(
   params: FetchMobileCarsParams = {}
 ): Promise<MobileCarsResponse> {
-  const session = await readStoredSession();
   const searchParams = new URLSearchParams();
   searchParams.set("limit", String(params.limit ?? 20));
   searchParams.set("offset", String(params.offset ?? 0));
@@ -78,23 +65,13 @@ export async function fetchMobileCars(
     searchParams.set("bid", params.brandId.trim());
   }
 
-  const response = await fetch(
+  return apiJson<MobileCarsResponse>(
     `${apiConfig.userApiBaseUrl}/cars?${searchParams.toString()}`,
     {
-      headers: session?.idToken
-        ? {
-            Authorization: `Bearer ${session.idToken}`,
-          }
-        : undefined,
+      auth: "required",
+      fallbackMessage: "Failed to load cars.",
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load cars.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobileOwnedCars(
@@ -105,7 +82,6 @@ export async function fetchMobileOwnedCars(
     brandName?: string;
   } = {}
 ): Promise<MobileCarsResponse> {
-  const session = await readStoredSession();
   const targetPage = Math.max(params.page ?? 1, 1);
   const targetPageSize = Math.max(params.pageSize ?? 20, 1);
   const keyword = params.keyword?.trim() || undefined;
@@ -124,23 +100,13 @@ export async function fetchMobileOwnedCars(
       searchParams.set("q", keyword);
     }
 
-    const response = await fetch(
+    const payload = await apiJson<MobileCollectionListResponse>(
       `${apiConfig.userApiBaseUrl}/collections?${searchParams.toString()}`,
       {
-        headers: session?.idToken
-          ? {
-              Authorization: `Bearer ${session.idToken}`,
-            }
-          : undefined,
+        auth: "required",
+        fallbackMessage: "Failed to load owned cars.",
       }
     );
-
-    if (!response.ok) {
-      const detail = await response.text();
-      throw new Error(detail || "Failed to load owned cars.");
-    }
-
-    const payload: MobileCollectionListResponse = await response.json();
     totalSourcePages = payload.totalPages || 1;
 
     for (const item of payload.items || []) {
@@ -177,48 +143,25 @@ export async function fetchMobileOwnedCars(
 }
 
 export async function fetchMobileBrands(): Promise<MobileBrand[]> {
-  const session = await readStoredSession();
-
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/brands`, {
-    headers: session?.idToken
-      ? {
-          Authorization: `Bearer ${session.idToken}`,
-        }
-      : undefined,
+  return apiJson<MobileBrand[]>(`${apiConfig.userApiBaseUrl}/brands`, {
+    auth: "required",
+    fallbackMessage: "Failed to load brands.",
   });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load brands.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobileCarDetail(
   carId: string
 ): Promise<MobileCarDetail> {
-  const session = await readStoredSession();
   const searchParams = new URLSearchParams();
   searchParams.set("cid", carId);
 
-  const response = await fetch(
+  return apiJson<MobileCarDetail>(
     `${apiConfig.userApiBaseUrl}/cars?${searchParams.toString()}`,
     {
-      headers: session?.idToken
-        ? {
-            Authorization: `Bearer ${session.idToken}`,
-          }
-        : undefined,
+      auth: "required",
+      fallbackMessage: "Failed to load car details.",
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load car details.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobileLikedCars(params: {
@@ -226,7 +169,6 @@ export async function fetchMobileLikedCars(params: {
   pageSize?: number;
   keyword?: string;
 } = {}): Promise<MobileLikedCarsResponse> {
-  const session = await readStoredSession();
   const searchParams = new URLSearchParams();
   searchParams.set("page", String(params.page ?? 1));
   searchParams.set("pageSize", String(params.pageSize ?? 20));
@@ -235,21 +177,11 @@ export async function fetchMobileLikedCars(params: {
     searchParams.set("q", params.keyword.trim());
   }
 
-  const response = await fetch(
+  return apiJson<MobileLikedCarsResponse>(
     `${apiConfig.userApiBaseUrl}/likes?${searchParams.toString()}`,
     {
-      headers: session?.idToken
-        ? {
-            Authorization: `Bearer ${session.idToken}`,
-          }
-        : undefined,
+      auth: "required",
+      fallbackMessage: "Failed to load liked cars.",
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load liked cars.");
-  }
-
-  return response.json();
 }

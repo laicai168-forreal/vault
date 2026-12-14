@@ -9,14 +9,17 @@ export type ShowroomPendingImage = {
 };
 
 export type ShowroomSellingDetails = {
+    quantity?:number; availableQuantity?:number;
     price: number;
     currency: string;
     condition?: string | null;
     location?: string | null;
     shippingSupported?: boolean;
     shipping_supported?: boolean;
-    sellingStatus?: "available" | "pending" | "sold" | null;
-    selling_status?: "available" | "pending" | "sold" | null;
+    pickupSupported?: boolean; pickup_supported?: boolean;
+    postalCode?:string|null; postal_code?:string|null; postal_prefix?:string|null; province?:string|null;
+    sellingStatus?: "available" | "pending" | "sold" | "unavailable" | null;
+    selling_status?: "available" | "pending" | "sold" | "unavailable" | null;
 };
 
 export type CreateShowroomImageUploadPayload = {
@@ -39,11 +42,13 @@ export type CreateShowroomPostPayload = {
     carIds: string[];
     images: ShowroomPendingImage[];
     sellingDetails?: {
+        quantity?:number;
         price: number;
         currency: string;
         condition?: string | null;
         location?: string | null;
         shippingSupported?: boolean;
+        pickupSupported?: boolean; postalCode?:string|null; province?:string|null;
     } | null;
 };
 

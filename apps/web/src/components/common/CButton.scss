@@ -1,10 +1,10 @@
 .default-button {
     border: 1px solid transparent;
-    border-radius: 2px;
+    border-radius: var(--button-radius, 999px);
     color: #fff;
     background-color: var(--color-primary);
     font-size: 1rem;
-    font-weight: 500;
+    font-weight: 600;
     cursor: pointer;
     padding: 0.62rem 0.9rem;
     position: relative;
@@ -32,7 +32,7 @@
     }
 
     &:hover {
-        background-color: var(--btn-light-hover);
+        background-color: var(--color-primary-hover);
     }
 
     &:disabled {

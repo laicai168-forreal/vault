@@ -24,7 +24,6 @@ export default function ShowroomFeed() {
     const [posts, setPosts] = useState<ShowroomPost[]>([]);
     const [trendingTags, setTrendingTags] = useState<ShowroomTrendingTag[]>([]);
     const [feedMode, setFeedMode] = useState<ShowroomFeedMode>("recent");
-    const [postFilter, setPostFilter] = useState<"all" | "display_only" | "selling">("all");
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const activateProtectedFeed = useAuthAction((mode: ShowroomFeedMode) => {
@@ -52,14 +51,14 @@ export default function ShowroomFeed() {
             ? listShowroomFeed(feedMode, {
                 limit: 20,
                 offset: 0,
-                postType: postFilter === "all" ? undefined : postFilter,
+                postType: "display_only",
                 tagKey: tagKey || undefined,
                 carId: carId || undefined,
             })
             : listShowroomPosts({
                 limit: 20,
                 offset: 0,
-                postType: postFilter === "all" ? undefined : postFilter,
+                postType: "display_only",
                 feedMode: (feedMode === "hot_topics" || feedMode === "popular") ? feedMode : "recent",
                 tagKey: tagKey || undefined,
                 carId: carId || undefined,
@@ -73,7 +72,7 @@ export default function ShowroomFeed() {
                 setError(loadError?.response?.data?.detail || loadError?.message || "Failed to load showroom posts.");
             })
             .finally(() => setLoading(false));
-    }, [carId, feedMode, isAuthenticated, postFilter, tagKey]);
+    }, [carId, feedMode, isAuthenticated, tagKey]);
 
     const handleFeedTabClick = (mode: ShowroomFeedMode) => {
         if (mode === "following" || mode === "friends") {
@@ -129,12 +128,6 @@ export default function ShowroomFeed() {
                 <button type="button" className={feedMode === "friends" ? "active" : ""} onClick={() => handleFeedTabClick("friends")}>Friends</button>
                 <button type="button" className={feedMode === "hot_topics" ? "active" : ""} onClick={() => handleFeedTabClick("hot_topics")}>Hot Topics</button>
                 <button type="button" className={feedMode === "popular" ? "active" : ""} onClick={() => handleFeedTabClick("popular")}>Popular</button>
-            </div>
-
-            <div className="showroom-subtabs">
-                <button type="button" className={postFilter === "all" ? "active" : ""} onClick={() => setPostFilter("all")}>All Posts</button>
-                <button type="button" className={postFilter === "display_only" ? "active" : ""} onClick={() => setPostFilter("display_only")}>Display</button>
-                <button type="button" className={postFilter === "selling" ? "active" : ""} onClick={() => setPostFilter("selling")}>Selling</button>
             </div>
 
             {(tagKey || carId) && (

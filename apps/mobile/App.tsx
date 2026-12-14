@@ -8,19 +8,21 @@ import {
 import { AuthStack } from "./src/screens/auth/AuthStack";
 import { LaunchScreen } from "./src/screens/launch/LaunchScreen";
 import { MainAppShell, MainTabKey } from "./src/screens/main/MainAppShell";
-import { refreshCognitoSession } from "./src/services/cognitoAuth";
 import {
-  clearStoredSession,
-  persistSession,
-  readStoredSession,
-} from "./src/services/sessionStorage";
+  establishSession,
+  invalidateSession,
+  restoreSession,
+  subscribeToSessionInvalidation,
+  SessionExpiredError,
+} from "./src/services/sessionManager";
+import { unregisterMobilePush } from "./src/services/pushNotifications";
+import { ApiError } from "./src/services/apiClient";
 import { bootstrapCurrentUser } from "./src/services/userBootstrap";
 import { colors } from "./src/theme/colors";
 import { AuthSession } from "./src/types/auth";
 
 type RootMode = "launch" | "auth" | "main";
 
-const SESSION_REFRESH_BUFFER_MS = 60 * 1000;
 const MIN_LAUNCH_SCREEN_MS = 900;
 
 export default function App() {
@@ -29,35 +31,40 @@ export default function App() {
   const logoProgress = useRef(new Animated.Value(0)).current;
 
   useEffect(() => {
+    return subscribeToSessionInvalidation(() => {
+      void unregisterMobilePush();
+      setActiveTab("cars");
+      setRootMode("auth");
+    });
+  }, []);
+
+  useEffect(() => {
     let cancelled = false;
     const launchStartedAt = Date.now();
 
     const resolveRootMode = async (): Promise<RootMode> => {
       try {
-        const storedSession = await readStoredSession();
-
-        if (!storedSession) {
+        const session = await restoreSession();
+        if (!session) {
+          await unregisterMobilePush();
           return "auth";
         }
 
-        let resolvedSession = storedSession;
-        const needsRefresh =
-          storedSession.expiresAt <= Date.now() + SESSION_REFRESH_BUFFER_MS;
-
-        if (needsRefresh) {
-          resolvedSession = await refreshCognitoSession(
-            storedSession.username,
-            storedSession.refreshToken
-          );
-          await persistSession(resolvedSession);
-        }
-
-        await bootstrapCurrentUser(resolvedSession.idToken);
+        await bootstrapCurrentUser(session.idToken);
 
         return "main";
-      } catch {
-        await clearStoredSession();
-        return "auth";
+      } catch (error) {
+        const isUnauthorized =
+          error instanceof SessionExpiredError ||
+          (error instanceof ApiError && error.status === 401);
+
+        if (isUnauthorized) {
+          await invalidateSession();
+          return "auth";
+        }
+
+        // Preserve a valid stored session during temporary backend/network errors.
+        return "main";
       }
     };
 
@@ -117,8 +124,8 @@ export default function App() {
             }).start();
           }}
           onLoginSuccess={async (session: AuthSession) => {
-            await persistSession(session);
             await bootstrapCurrentUser(session.idToken);
+            await establishSession(session);
             setActiveTab("cars");
             setRootMode("main");
           }}
@@ -131,8 +138,7 @@ export default function App() {
         activeTab={activeTab}
         onChangeTab={setActiveTab}
         onLogout={() => {
-          void clearStoredSession();
-          setRootMode("auth");
+          void unregisterMobilePush().finally(() => invalidateSession());
         }}
       />
     );
@@ -158,7 +164,7 @@ export default function App() {
         {(rootMode === "launch" || rootMode === "auth") && (
           <View pointerEvents="none" style={styles.transitionLogoWrap}>
             <Animated.Image
-              source={require("./assets/images/main_logo.png")}
+              source={require("./assets/brand/garajoy-monochrome.png")}
               resizeMode="contain"
               style={[
                 styles.transitionLogo,

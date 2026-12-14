@@ -319,7 +319,7 @@ export function AuthStack({ onLoginSuccess, onScreenChange }: AuthStackProps) {
   const renderHeader = () => {
     return (
       <View style={styles.header}>
-        <Text style={styles.eyebrow}>Malo Mobile</Text>
+        <Text style={styles.eyebrow}>Garajoy</Text>
         <Text style={styles.title}>{authScreenContent[screen].title}</Text>
         <Text style={styles.copy}>{authScreenContent[screen].copy}</Text>
       </View>

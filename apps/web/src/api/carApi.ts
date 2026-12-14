@@ -136,6 +136,76 @@ export type AdminCarFormOptions = {
 	productLines: CarFormLookupOption[];
 };
 
+export type AdminCarAiCleanupRequestPayload = {
+	carIds?: string[];
+	brandIds?: string[];
+	limit?: number;
+	dryRun?: boolean;
+	suspiciousOnly?: boolean;
+	mergeCaseInsensitiveMakeDuplicates?: boolean;
+	minConfidence?: number;
+	overrideProcessed?: boolean;
+};
+
+export type AdminCarAiCleanupDuplicateSummary = {
+	normalizedName: string;
+	canonical: {
+		id: string;
+		name: string;
+	};
+	mergedAliases: Array<{
+		id: string;
+		name: string;
+		reassignedCars?: number;
+	}>;
+};
+
+export type AdminCarAiCleanupResult = {
+	carId: string;
+	title?: string | null;
+	before?: {
+		make?: string | null;
+		make_ai?: string | null;
+		model_ai?: string | null;
+		release_date_approximate?: string | null;
+	};
+	proposal?: {
+		make?: string | null;
+		make_id?: string | null;
+		make_ai?: string | null;
+		model_ai?: string | null;
+		release_date_approximate?: string | null;
+	};
+	aiDecision?: {
+		canonical_make?: string | null;
+		canonical_model?: string | null;
+		release_year?: number | null;
+		confidence?: number;
+		should_update?: boolean;
+		reason?: string;
+	};
+	trackedAsProcessed?: boolean;
+	aiCleanupStatus?: string;
+	applied?: boolean;
+	updatedCar?: Record<string, unknown> | null;
+};
+
+export type AdminCarAiCleanupResponse = {
+	dryRun: boolean;
+	minConfidence: number;
+	overrideProcessed: boolean;
+	requestedCarIds: string[];
+	candidatesReviewed: number;
+	updatedCount: number;
+	skippedCount: number;
+	duplicateMakeCleanup: {
+		groups: AdminCarAiCleanupDuplicateSummary[];
+		groupsMerged: number;
+		carRowsTouched: number;
+	};
+	results: AdminCarAiCleanupResult[];
+};
+
 export type HotWheelsStagingItem = {
 	id: string;
 	job_id?: string | null;
@@ -378,6 +448,15 @@ export const fetchCarChangeRequestSummary = async (): Promise<CarChangeRequestSu
 // `productLines` includes `brand_id` so the editor can filter options by selected brand.
 export const fetchAdminCarFormOptions = async (): Promise<AdminCarFormOptions> => {
 	const response = await adminApi.get('/admin/car-form-options', {
+		headers: getBearerAuthHeaders(),
+	});
+	return response.data;
+};
+
+export const runAdminCarAiCleanup = async (
+	payload: AdminCarAiCleanupRequestPayload
+): Promise<AdminCarAiCleanupResponse> => {
+	const response = await adminApi.post('/admin/cars/ai-cleanup', payload, {
 		headers: getBearerAuthHeaders(),
 	});
 	return response.data;

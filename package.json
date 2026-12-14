@@ -1,6 +1,7 @@
 {
   "name": "malo",
   "private": true,
+  "packageManager": "npm@10.9.3",
   "workspaces": [
     "apps/*"
   ],

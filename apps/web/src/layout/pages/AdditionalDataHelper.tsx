@@ -60,7 +60,7 @@ const AdditionalDataHelper = () => {
                     logLastKey.current = logs.at(-1)?.ts ?? Infinity;
                 }
 
-                if (logs.some((l) => l.message === 'DONE' || l.message === 'END')) {
+                if (logs.some((l) => l.message === 'DONE' || l.message === 'END' || l.message.startsWith('Failed to crawl'))) {
                     clearInterval(pollInterval);
                 }
             }
@@ -76,13 +76,9 @@ const AdditionalDataHelper = () => {
             const res = await runAdditionalDataHelper(requestBody);
 
 
-            const json = await res.json();
-            if (!res.ok) {
-                setError(json.error || JSON.stringify(json));
-            } else {
-                setResponse(json);
-            }
+            setResponse(res);
         } catch (err: any) {
+            clearInterval(pollInterval);
             setError(String(err.message || err));
         } finally {
             setLoading(false);

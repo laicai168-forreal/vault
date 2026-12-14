@@ -1,7 +1,8 @@
 {
   "expo": {
-    "name": "Malo",
-    "slug": "malo-mobile",
+    "name": "Garajoy",
+    "icon": "./assets/brand/garajoy-app-icon.png",
+    "slug": "scale-garage",
     "version": "0.1.0",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
@@ -9,9 +10,36 @@
       "**/*"
     ],
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.laicai.scalegarage",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDevelopmentRegion": "en"
+      }
     },
     "android": {},
-    "web": {}
+    "web": {},
+    "extra": {
+      "eas": {
+        "projectId": "838c4990-23cd-4281-ad3d-f5423d08262a"
+      }
+    },
+    "owner": "justindiaw",
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Garajoy uses your selected photos to create listings and share your collection.",
+          "cameraPermission": "Garajoy uses the camera to take photos of items you want to sell or share.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#D5A323"
+        }
+      ]
+    ]
   }
 }

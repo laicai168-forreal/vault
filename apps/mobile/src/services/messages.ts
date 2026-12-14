@@ -4,46 +4,24 @@ import {
   MobileDirectConversationResponse,
   MobileMessageSocketTicketResponse,
 } from "../types/user";
-import { readStoredSession } from "./sessionStorage";
-
-async function getAuthorizedHeaders() {
-  const session = await readStoredSession();
-
-  if (!session?.idToken) {
-    throw new Error("You need to log in again.");
-  }
-
-  return {
-    "Content-Type": "application/json",
-    Authorization: `Bearer ${session.idToken}`,
-  };
-}
+import { apiFetch, apiJson } from "./apiClient";
 
 export async function fetchMobileConversations(): Promise<MobileDirectConversationListResponse> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/messages/direct`, {
-    headers: await getAuthorizedHeaders(),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load messages.");
-  }
-
-  return response.json();
+  return apiJson<MobileDirectConversationListResponse>(
+    `${apiConfig.userApiBaseUrl}/users/messages/direct`,
+    { auth: "required", fallbackMessage: "Failed to load messages." }
+  );
 }
 
 export async function createMobileMessageSocketTicket(): Promise<MobileMessageSocketTicketResponse> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/messages/socket-ticket`, {
-    method: "POST",
-    headers: await getAuthorizedHeaders(),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to open realtime messaging.");
-  }
-
-  return response.json();
+  return apiJson<MobileMessageSocketTicketResponse>(
+    `${apiConfig.userApiBaseUrl}/users/messages/socket-ticket`,
+    {
+      auth: "required",
+      fallbackMessage: "Failed to open realtime messaging.",
+      method: "POST",
+    }
+  );
 }
 
 export async function fetchMobileDirectConversation(
@@ -51,128 +29,87 @@ export async function fetchMobileDirectConversation(
   params?: { limit?: number; before?: string }
 ): Promise<MobileDirectConversationResponse> {
   const searchParams = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    searchParams.set("limit", String(params.limit));
-  }
-  if (params?.before) {
-    searchParams.set("before", params.before);
-  }
+  if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+  if (params?.before) searchParams.set("before", params.before);
 
-  const response = await fetch(
+  return apiJson<MobileDirectConversationResponse>(
     `${apiConfig.userApiBaseUrl}/users/messages/direct/${userId}${
       searchParams.toString() ? `?${searchParams.toString()}` : ""
     }`,
-    {
-      headers: await getAuthorizedHeaders(),
-    }
+    { auth: "required", fallbackMessage: "Failed to load this conversation." }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load this conversation.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobileShowroomConversation(
   postId: string,
   userId: string,
-  params?: { limit?: number; before?: string }
+  params?: { limit?: number; before?: string; orderId?: string }
 ): Promise<MobileDirectConversationResponse> {
   const searchParams = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    searchParams.set("limit", String(params.limit));
-  }
-  if (params?.before) {
-    searchParams.set("before", params.before);
-  }
+  if (params?.orderId) searchParams.set("orderId", params.orderId);
+  if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+  if (params?.before) searchParams.set("before", params.before);
 
-  const response = await fetch(
+  return apiJson<MobileDirectConversationResponse>(
     `${apiConfig.userApiBaseUrl}/users/messages/showroom/${postId}/${userId}${
       searchParams.toString() ? `?${searchParams.toString()}` : ""
     }`,
     {
-      headers: await getAuthorizedHeaders(),
+      auth: "required",
+      fallbackMessage: "Failed to load this transaction conversation.",
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load this transaction conversation.");
-  }
-
-  return response.json();
 }
 
 export async function sendMobileDirectMessage(
   userId: string,
   text: string
 ): Promise<MobileDirectConversationResponse> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/messages/direct/${userId}`, {
-    method: "POST",
-    headers: await getAuthorizedHeaders(),
-    body: JSON.stringify({ text }),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to send this message.");
-  }
-
-  return response.json();
+  return apiJson<MobileDirectConversationResponse>(
+    `${apiConfig.userApiBaseUrl}/users/messages/direct/${userId}`,
+    {
+      auth: "required",
+      fallbackMessage: "Failed to send this message.",
+      method: "POST",
+      body: JSON.stringify({ text }),
+    }
+  );
 }
 
 export async function sendMobileShowroomMessage(
   postId: string,
   userId: string,
-  text: string
+  text: string,
+  orderId?: string
 ): Promise<MobileDirectConversationResponse> {
-  const response = await fetch(
+  return apiJson<MobileDirectConversationResponse>(
     `${apiConfig.userApiBaseUrl}/users/messages/showroom/${postId}/${userId}`,
     {
+      auth: "required",
+      fallbackMessage: "Failed to send this transaction message.",
       method: "POST",
-      headers: await getAuthorizedHeaders(),
-      body: JSON.stringify({ text }),
+      body: JSON.stringify({ text, orderId }),
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to send this transaction message.");
-  }
-
-  return response.json();
 }
 
 export async function markMobileDirectConversationRead(userId: string) {
-  const response = await fetch(
-    `${apiConfig.userApiBaseUrl}/users/messages/direct/${userId}/read`,
-    {
-      method: "POST",
-      headers: await getAuthorizedHeaders(),
-    }
-  );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to mark conversation as read.");
-  }
+  await apiFetch(`${apiConfig.userApiBaseUrl}/users/messages/direct/${userId}/read`, {
+    auth: "required",
+    fallbackMessage: "Failed to mark conversation as read.",
+    method: "POST",
+  });
 }
 
-export async function markMobileShowroomConversationRead(postId: string, userId: string) {
-  const response = await fetch(
-    `${apiConfig.userApiBaseUrl}/users/messages/showroom/${postId}/${userId}/read`,
+export async function markMobileShowroomConversationRead(postId: string, userId: string, orderId?: string) {
+  await apiFetch(
+    `${apiConfig.userApiBaseUrl}/users/messages/showroom/${postId}/${userId}/read${orderId ? `?orderId=${encodeURIComponent(orderId)}` : ""}`,
     {
+      auth: "required",
+      fallbackMessage: "Failed to mark transaction conversation as read.",
       method: "POST",
-      headers: await getAuthorizedHeaders(),
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to mark transaction conversation as read.");
-  }
 }
 
 export async function updateMobileShowroomConversationStatus(
@@ -180,21 +117,15 @@ export async function updateMobileShowroomConversationStatus(
   userId: string,
   transactionStatus: "available" | "pending" | "sold"
 ): Promise<MobileDirectConversationResponse> {
-  const response = await fetch(
+  return apiJson<MobileDirectConversationResponse>(
     `${apiConfig.userApiBaseUrl}/users/messages/showroom/${postId}/${userId}/status`,
     {
+      auth: "required",
+      fallbackMessage: "Failed to update transaction status.",
       method: "POST",
-      headers: await getAuthorizedHeaders(),
       body: JSON.stringify({ transactionStatus }),
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to update transaction status.");
-  }
-
-  return response.json();
 }
 
 export async function createMobileShowroomTransactionReview(
@@ -202,19 +133,13 @@ export async function createMobileShowroomTransactionReview(
   userId: string,
   payload: { rating: number; comment: string }
 ): Promise<MobileDirectConversationResponse> {
-  const response = await fetch(
+  return apiJson<MobileDirectConversationResponse>(
     `${apiConfig.userApiBaseUrl}/users/messages/showroom/${postId}/${userId}/review`,
     {
+      auth: "required",
+      fallbackMessage: "Failed to submit this review.",
       method: "POST",
-      headers: await getAuthorizedHeaders(),
       body: JSON.stringify(payload),
     }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to submit this review.");
-  }
-
-  return response.json();
 }

@@ -1,0 +1,45 @@
+{
+  "cli": {
+    "version": ">= 16.20.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal"
+    },
+    "preview": {
+      "distribution": "internal"
+    },
+    "production": {
+      "autoIncrement": true,
+      "distribution": "store",
+      "node": "22.16.0",
+      "env": {
+        "EXPO_PUBLIC_API_BASE_URL": "https://api.garajoy.com"
+      }
+    },
+    "testflight": {
+      "extends": "production",
+      "distribution": "store"
+    }
+  },
+  "submit": {
+    "production": {
+      "ios": {
+        "ascAppId": "6820793377",
+        "ascApiKeyPath": ".local/apple-upload/AuthKey_Z6KKA253VX.p8",
+        "ascApiKeyId": "Z6KKA253VX",
+        "ascApiKeyIssuerId": "6ae6fd91-cf91-4bf1-a44a-5468b4bc7321"
+      }
+    },
+    "testflight": {
+      "ios": {
+        "ascAppId": "6820793377",
+        "ascApiKeyPath": ".local/apple-upload/AuthKey_Z6KKA253VX.p8",
+        "ascApiKeyId": "Z6KKA253VX",
+        "ascApiKeyIssuerId": "6ae6fd91-cf91-4bf1-a44a-5468b4bc7321"
+      }
+    }
+  }
+}

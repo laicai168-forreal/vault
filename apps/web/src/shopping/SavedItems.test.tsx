@@ -1,0 +1,40 @@
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {MemoryRouter} from 'react-router-dom';
+import SaveItemButton from './SaveItemButton';
+import SavedItemsPage from './SavedItemsPage';
+import {likeShowroomPost, unlikeShowroomPost, listSavedSellingPosts} from '../api/showroomApi';
+let mockSignedIn = true;
+const mockDispatch = jest.fn();
+jest.mock('react-redux', () => ({useDispatch: () => mockDispatch, useSelector: (selector: any) => selector({auth: {isAuthenticated: mockSignedIn}})}));
+jest.mock('../store/auth/authSlice', () => ({showLoginModal: () => ({type: 'login-modal'})}));
+jest.mock('../api/showroomApi', () => ({likeShowroomPost: jest.fn(), unlikeShowroomPost: jest.fn(), listSavedSellingPosts: jest.fn()}));
+beforeEach(() => {jest.clearAllMocks(); mockSignedIn = true;});
+test('signed-out saving opens login without changing saved data', () => {
+ mockSignedIn = false;
+ render(<SaveItemButton postId="a" title="Porsche" saved={false} onError={jest.fn()}/>);
+ fireEvent.click(screen.getByRole('button', {name: 'Save Porsche'}));
+ expect(mockDispatch).toHaveBeenCalledWith({type: 'login-modal'});
+ expect(likeShowroomPost).not.toHaveBeenCalled();
+});
+test('saving and unsaving wait for the server and restore the button', async () => {
+ (likeShowroomPost as jest.Mock).mockResolvedValue({viewerHasLiked: true});
+ (unlikeShowroomPost as jest.Mock).mockResolvedValue({viewerHasLiked: false});
+ render(<SaveItemButton postId="a" title="Porsche" saved={false} onError={jest.fn()}/>);
+ fireEvent.click(screen.getByRole('button', {name: 'Save Porsche'}));
+ await screen.findByRole('button', {name: 'Unsave Porsche'});
+ expect(likeShowroomPost).toHaveBeenCalledWith('a');
+ fireEvent.click(screen.getByRole('button', {name: 'Unsave Porsche'}));
+ await waitFor(() => expect(screen.getByRole('button', {name: 'Save Porsche'})).toBeEnabled());
+ expect(unlikeShowroomPost).toHaveBeenCalledWith('a');
+});
+test('saved unavailable items show their status and can be removed without a purchase', async () => {
+ const item = {id: 'a', title: 'Porsche', images: [], author: {username: 'Seller'}, selling_details: {selling_status: 'sold', price: 20, currency: 'CAD'}};
+ (listSavedSellingPosts as jest.Mock).mockResolvedValueOnce({items: [item], total: 1}).mockResolvedValue({items: [], total: 0});
+ (unlikeShowroomPost as jest.Mock).mockResolvedValue({viewerHasLiked: false});
+ render(<MemoryRouter><SavedItemsPage/></MemoryRouter>);
+ await screen.findByText('sold');
+ expect(screen.queryByRole('link', {name: /Porsche/})).not.toBeInTheDocument();
+ fireEvent.click(screen.getByRole('button', {name: 'Remove Porsche from saved items'}));
+ await screen.findByText(/You haven’t saved any items yet/);
+ expect(unlikeShowroomPost).toHaveBeenCalledWith('a');
+});

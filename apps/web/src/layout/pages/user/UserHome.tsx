@@ -1,7 +1,7 @@
 import "./UserHome.scss";
 
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 import defaultAvatar from "../../../assets/images/default-avatar.jpg";
@@ -17,6 +17,7 @@ import { useAuthAction } from "../../../hooks/useAuthAction";
 import { RootState } from "../../../store/store";
 import { PublicUserCollectionSummary, PublicUserProfileResponse, FollowStatus } from "../../../types/User";
 import { ShowroomPost } from "../../../types/Showroom";
+import { money, priceInCents } from "../../../shopping/listings";
 import { getCarCfnUrlByS3Url } from "../../../utils/carsUtil";
 
 const COLLECTION_OVERVIEW_LIMIT = 6;
@@ -27,6 +28,9 @@ const UserHome = () => {
     const navigate = useNavigate();
     const { currentUser } = useSelector((state: RootState) => state.user);
     const [profile, setProfile] = useState<PublicUserProfileResponse | null>(null);
+    const [sellingPosts, setSellingPosts] = useState<ShowroomPost[]>([]);
+    const [sellingLoading, setSellingLoading] = useState(true);
+    const [sellingError, setSellingError] = useState(false);
     const [posts, setPosts] = useState<ShowroomPost[]>([]);
     const [followStatus, setFollowStatus] = useState<FollowStatus | null>(null);
     const [loading, setLoading] = useState(true);
@@ -100,6 +104,19 @@ const UserHome = () => {
             .then((status) => setFollowStatus(status))
             .catch(() => setFollowStatus(null));
     }, [currentUser?.id, isOwnProfile, userId]);
+
+    useEffect(() => {
+        if (!userId) return;
+        let mounted = true;
+        setSellingPosts([]);
+        setSellingLoading(true);
+        setSellingError(false);
+        listShowroomPosts({userId, postType: "selling", limit: 12, offset: 0})
+            .then(response => { if (mounted) setSellingPosts(response.items || []); })
+            .catch(() => { if (mounted) setSellingError(true); })
+            .finally(() => { if (mounted) setSellingLoading(false); });
+        return () => { mounted = false; };
+    }, [userId]);
 
     const handleFollowToggle = useAuthAction(async () => {
         if (!userId || isOwnProfile) return;
@@ -211,7 +228,7 @@ const UserHome = () => {
             type="button"
             key={post.id}
             className="user-home-post-card"
-            onClick={() => navigate(`/showroom/${post.id}`)}
+            onClick={() => navigate(`/${post.post_type === "selling" ? "marketplace" : "showroom"}/${post.id}`)}
         >
             <div className="user-home-post-image-frame">
                 <CImage
@@ -351,6 +368,26 @@ const UserHome = () => {
                 </div>
             </section>
 
+            <section className="user-home-posts-panel seller-storefront" aria-label="Seller items">
+                <div className="user-home-section-header">
+                    <h2>Items for sale</h2>
+                    <div className="seller-storefront-actions">
+                        {isOwnProfile && <CButton size="small" onClick={() => navigate('/marketplace/create')}>Sell an item</CButton>}
+                        <CButton theme="outline-primary" size="small" onClick={() => navigate(`/marketplace?sellerId=${userId}`)}>View all items</CButton>
+                    </div>
+                </div>
+                {sellingLoading ? <div className="user-home-post-grid" aria-label="Loading seller items">{Array.from({length:4}, (_, index) => <CSkeleton key={index} className="user-home-collection-skeleton-image"/>)}</div>
+                : sellingError ? <p role="alert">Unable to load this seller’s items. Please refresh to try again.</p>
+                : sellingPosts.length ? <div className="user-home-post-grid">{sellingPosts.map(post => <Link key={post.id} className="user-home-post-card seller-item-card" to={`/marketplace/${post.id}`}>
+                    <div className="user-home-post-image-frame"><CImage className="user-home-post-image" src={post.images?.[0]?.imageUrl || defaultItemImage} defaultImage={defaultItemImage} alt={post.title} objectFit="cover"/></div>
+                    <div className="user-home-post-copy">
+                        <strong className="seller-item-title">{post.title}</strong>
+                        <span className="seller-item-price">{money(priceInCents(post) || 0, post.selling_details?.currency || "CAD")}</span>
+                        <span>{(post.selling_details?.sellingStatus || post.selling_details?.selling_status) === 'pending' ? 'Pending · held for a buyer' : 'Available'}</span>
+                    </div>
+                </Link>)}</div> : <div className="user-home-empty">No items for sale right now.</div>}
+            </section>
+
             <section className="user-home-collections-panel">
                 <div className="user-home-section-header">
                     <div>
@@ -389,7 +426,7 @@ const UserHome = () => {
             <section className="user-home-posts-panel">
                 <div className="user-home-section-header">
                     <div>
-                        <h2>Posts</h2>
+                        <h2>Posts</h2>{isOwnProfile&&<div className="purchase-actions"><CButton onClick={()=>navigate('/showroom/create')}>New showroom post</CButton><CButton onClick={()=>navigate('/marketplace/create')}>Sell an item</CButton></div>}
                     </div>
                     <CButton theme="outline-primary" size="small" onClick={() => navigate(`/users/${userId}/posts`)}>
                         View All Posts

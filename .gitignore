@@ -28,3 +28,34 @@ yarn-error.log*
 
 # expo local state
 .expo
+
+# Private local mobile signing and upload credentials
+/apps/mobile/.local/
+
+# Private runtime configuration and generated deployment artifacts
+**/.local/
+.env.*
+**/.env.*
+!.env.example
+!**/.env.example
+!**/.env.*.example
+!**/env.example
+__pycache__/
+.pytest_cache/
+*.pyc
+*.pyo
+*.pem
+*.p8
+*.p12
+*.mobileprovision
+*.key
+*.sqlite
+*.sqlite-*
+*.db
+*.db-*
+*.dump
+*.dump.gz
+*.sql.gz
+*.tar.gz
+*.tgz
+*.log

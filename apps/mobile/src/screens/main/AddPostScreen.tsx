@@ -1,3 +1,4 @@
+import { prepareListingPhoto } from "../../services/listingPhotos";
 import { Ionicons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useMemo, useState } from "react";
@@ -227,15 +228,8 @@ export function AddPostScreen({ postId, onBack, onSubmitted }: AddPostScreenProp
       return;
     }
 
-    const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
-
-    if (!permission.granted) {
-      Alert.alert("Photo Access Needed", "Please allow photo library access to add images.");
-      return;
-    }
-
     const result = await ImagePicker.launchImageLibraryAsync({
-      mediaTypes: ImagePicker.MediaTypeOptions.Images,
+      mediaTypes: ["images"],
       allowsEditing: false,
       allowsMultipleSelection: true,
       selectionLimit: remainingSlots,
@@ -252,13 +246,14 @@ export function AddPostScreen({ postId, onBack, onSubmitted }: AddPostScreenProp
     try {
       const uploaded = await Promise.all(
         result.assets.slice(0, remainingSlots).map(async (asset) => {
-          const fileName = asset.fileName || getFallbackFileName(asset.uri);
-          const contentType = getContentType(asset);
+          const file = await prepareListingPhoto(asset);
+          const fileName = `garajoy-${Date.now()}-${Math.random().toString(36).slice(2)}.jpg`;
+          const contentType = "image/jpeg";
           const upload = await createMobileShowroomImageUpload({
             fileName,
             contentType,
           });
-          const blob = await (await fetch(asset.uri)).blob();
+          const blob = await (await fetch(file.uri)).blob();
           const uploadResponse = await fetch(upload.uploadUrl, {
             method: "PUT",
             headers: {
@@ -418,25 +413,6 @@ export function AddPostScreen({ postId, onBack, onSubmitted }: AddPostScreenProp
             <Text style={styles.backText}>Back</Text>
           </Pressable>
         )}
-        <View style={styles.segmentRow}>
-          <Pressable
-            style={[styles.segmentButton, !isSelling && styles.segmentButtonActive]}
-            onPress={() => setPostType("display_only")}
-          >
-            <Text style={[styles.segmentLabel, !isSelling && styles.segmentLabelActive]}>
-              Showroom
-            </Text>
-          </Pressable>
-          <Pressable
-            style={[styles.segmentButton, isSelling && styles.segmentButtonActive]}
-            onPress={() => setPostType("selling")}
-          >
-            <Text style={[styles.segmentLabel, isSelling && styles.segmentLabelActive]}>
-              Selling
-            </Text>
-          </Pressable>
-        </View>
-
         <View style={styles.headerBlock}>
           <Text style={styles.headerTitle}>
             {isEditing
@@ -450,7 +426,7 @@ export function AddPostScreen({ postId, onBack, onSubmitted }: AddPostScreenProp
           <Text style={styles.headerCopy}>
             {isEditing
               ? "Update the post details, cover image order, and linked cars."
-              : "Start with the mobile posting flow first, then refine it further as the app grows."}
+              : "Share your collection, photos, and stories with other fans. Selling items has its own separate flow."}
           </Text>
         </View>
 
@@ -710,13 +686,6 @@ export function AddPostScreen({ postId, onBack, onSubmitted }: AddPostScreenProp
               </View>
             </>
           ) : null}
-
-          <View style={styles.noteCard}>
-            <Text style={styles.noteTitle}>Next mobile follow-up</Text>
-            <Text style={styles.noteCopy}>
-              Edit post is still the next mobile follow-up so this composer reaches fuller web parity.
-            </Text>
-          </View>
 
           <Pressable
             style={[

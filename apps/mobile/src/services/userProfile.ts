@@ -1,40 +1,23 @@
 import { apiConfig } from "../config/api";
-import { readStoredSession } from "./sessionStorage";
 import {
   MobileFollowStatus,
+  MobileOrderHistoryResponse,
   MobileProfileImageUploadPayload,
   MobileProfileImageUploadResponse,
   MobilePublicUserConnectionListResponse,
-  MobileOrderHistoryResponse,
   MobilePublicUserProfileResponse,
   MobilePublicUserReviewListResponse,
   MobileUpdateUserProfilePayload,
   MobileUserProfile,
 } from "../types/user";
-
-async function getAuthorizedHeaders() {
-  const session = await readStoredSession();
-
-  if (!session?.idToken) {
-    throw new Error("You need to log in again.");
-  }
-
-  return {
-    Authorization: `Bearer ${session.idToken}`,
-  };
-}
+import { apiFetch, apiJson } from "./apiClient";
 
 export async function fetchMobileCurrentUserProfile(): Promise<MobileUserProfile> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/me`, {
-    headers: await getAuthorizedHeaders(),
+  const data = await apiJson<Record<string, any>>(`${apiConfig.userApiBaseUrl}/users/me`, {
+    auth: "required",
+    fallbackMessage: "Failed to load your profile.",
   });
 
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load your profile.");
-  }
-
-  const data = await response.json();
   return {
     id: data?.id,
     username: data?.username,
@@ -54,19 +37,12 @@ export async function fetchMobileCurrentUserProfile(): Promise<MobileUserProfile
 export async function updateMobileCurrentUserProfile(
   payload: MobileUpdateUserProfilePayload
 ): Promise<MobileUserProfile> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/me`, {
+  await apiFetch(`${apiConfig.userApiBaseUrl}/users/me`, {
+    auth: "required",
+    fallbackMessage: "Failed to update your profile.",
     method: "POST",
-    headers: {
-      ...(await getAuthorizedHeaders()),
-      "Content-Type": "application/json",
-    },
     body: JSON.stringify(payload),
   });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to update your profile.");
-  }
 
   return fetchMobileCurrentUserProfile();
 }
@@ -74,21 +50,15 @@ export async function updateMobileCurrentUserProfile(
 export async function createMobileProfileImageUpload(
   payload: MobileProfileImageUploadPayload
 ): Promise<MobileProfileImageUploadResponse> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/profile-image/upload`, {
-    method: "POST",
-    headers: {
-      ...(await getAuthorizedHeaders()),
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(payload),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to prepare profile image upload.");
-  }
-
-  return response.json();
+  return apiJson<MobileProfileImageUploadResponse>(
+    `${apiConfig.userApiBaseUrl}/users/profile-image/upload`,
+    {
+      auth: "required",
+      fallbackMessage: "Failed to prepare profile image upload.",
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
 }
 
 export async function fetchMobilePublicUserProfile(
@@ -96,25 +66,15 @@ export async function fetchMobilePublicUserProfile(
   params?: { limit?: number; offset?: number }
 ): Promise<MobilePublicUserProfileResponse> {
   const searchParams = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    searchParams.set("limit", String(params.limit));
-  }
-  if (params?.offset !== undefined) {
-    searchParams.set("offset", String(params.offset));
-  }
+  if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+  if (params?.offset !== undefined) searchParams.set("offset", String(params.offset));
 
-  const response = await fetch(
+  return apiJson<MobilePublicUserProfileResponse>(
     `${apiConfig.userApiBaseUrl}/profiles/${userId}${
       searchParams.toString() ? `?${searchParams.toString()}` : ""
-    }`
+    }`,
+    { auth: "none", fallbackMessage: "Failed to load your public profile." }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load your public profile.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobileOrderHistory(params: {
@@ -127,19 +87,10 @@ export async function fetchMobileOrderHistory(params: {
   searchParams.set("limit", String(params.limit ?? 20));
   searchParams.set("offset", String(params.offset ?? 0));
 
-  const response = await fetch(
+  return apiJson<MobileOrderHistoryResponse>(
     `${apiConfig.userApiBaseUrl}/users/orders/history?${searchParams.toString()}`,
-    {
-      headers: await getAuthorizedHeaders(),
-    }
+    { auth: "required", fallbackMessage: "Failed to load order history." }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load order history.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobilePublicUserReviews(
@@ -147,25 +98,15 @@ export async function fetchMobilePublicUserReviews(
   params?: { limit?: number; offset?: number }
 ): Promise<MobilePublicUserReviewListResponse> {
   const searchParams = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    searchParams.set("limit", String(params.limit));
-  }
-  if (params?.offset !== undefined) {
-    searchParams.set("offset", String(params.offset));
-  }
+  if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+  if (params?.offset !== undefined) searchParams.set("offset", String(params.offset));
 
-  const response = await fetch(
+  return apiJson<MobilePublicUserReviewListResponse>(
     `${apiConfig.userApiBaseUrl}/profiles/${userId}/reviews${
       searchParams.toString() ? `?${searchParams.toString()}` : ""
-    }`
+    }`,
+    { auth: "none", fallbackMessage: "Failed to load reviews." }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load reviews.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobilePublicFollowers(
@@ -173,25 +114,15 @@ export async function fetchMobilePublicFollowers(
   params?: { limit?: number; offset?: number }
 ): Promise<MobilePublicUserConnectionListResponse> {
   const searchParams = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    searchParams.set("limit", String(params.limit));
-  }
-  if (params?.offset !== undefined) {
-    searchParams.set("offset", String(params.offset));
-  }
+  if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+  if (params?.offset !== undefined) searchParams.set("offset", String(params.offset));
 
-  const response = await fetch(
+  return apiJson<MobilePublicUserConnectionListResponse>(
     `${apiConfig.userApiBaseUrl}/profiles/${userId}/followers${
       searchParams.toString() ? `?${searchParams.toString()}` : ""
-    }`
+    }`,
+    { auth: "none", fallbackMessage: "Failed to load followers." }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load followers.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobilePublicFollowing(
@@ -199,64 +130,42 @@ export async function fetchMobilePublicFollowing(
   params?: { limit?: number; offset?: number }
 ): Promise<MobilePublicUserConnectionListResponse> {
   const searchParams = new URLSearchParams();
-  if (params?.limit !== undefined) {
-    searchParams.set("limit", String(params.limit));
-  }
-  if (params?.offset !== undefined) {
-    searchParams.set("offset", String(params.offset));
-  }
+  if (params?.limit !== undefined) searchParams.set("limit", String(params.limit));
+  if (params?.offset !== undefined) searchParams.set("offset", String(params.offset));
 
-  const response = await fetch(
+  return apiJson<MobilePublicUserConnectionListResponse>(
     `${apiConfig.userApiBaseUrl}/profiles/${userId}/following${
       searchParams.toString() ? `?${searchParams.toString()}` : ""
-    }`
+    }`,
+    { auth: "none", fallbackMessage: "Failed to load following." }
   );
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load following.");
-  }
-
-  return response.json();
 }
 
 export async function fetchMobileFollowStatus(userId: string): Promise<MobileFollowStatus> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/follows/${userId}`, {
-    headers: await getAuthorizedHeaders(),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to load follow status.");
-  }
-
-  return response.json();
+  return apiJson<MobileFollowStatus>(
+    `${apiConfig.userApiBaseUrl}/users/follows/${userId}`,
+    { auth: "required", fallbackMessage: "Failed to load follow status." }
+  );
 }
 
 export async function followMobileUser(userId: string): Promise<MobileFollowStatus> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/follows/${userId}`, {
-    method: "POST",
-    headers: await getAuthorizedHeaders(),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to follow this user.");
-  }
-
-  return response.json();
+  return apiJson<MobileFollowStatus>(
+    `${apiConfig.userApiBaseUrl}/users/follows/${userId}`,
+    {
+      auth: "required",
+      fallbackMessage: "Failed to follow this user.",
+      method: "POST",
+    }
+  );
 }
 
 export async function unfollowMobileUser(userId: string): Promise<MobileFollowStatus> {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users/follows/${userId}`, {
-    method: "DELETE",
-    headers: await getAuthorizedHeaders(),
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to unfollow this user.");
-  }
-
-  return response.json();
+  return apiJson<MobileFollowStatus>(
+    `${apiConfig.userApiBaseUrl}/users/follows/${userId}`,
+    {
+      auth: "required",
+      fallbackMessage: "Failed to unfollow this user.",
+      method: "DELETE",
+    }
+  );
 }

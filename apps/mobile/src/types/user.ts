@@ -139,7 +139,7 @@ export type MobileOrderHistoryItem = {
     imageUrl?: string | null;
     price?: number | null;
     currency?: string | null;
-    transactionStatus?: "available" | "pending" | "sold" | null;
+    transactionStatus?: "available" | "pending" | "sold" | "unavailable" | null;
     sellerUserId?: string | null;
     buyerUserId?: string | null;
   };
@@ -190,19 +190,21 @@ export type MobileDirectConversationResponse = {
   canSendMedia: boolean;
   hasConversation: boolean;
   unreadCount: number;
+  orderId?: string | null;
   showroomContext?: {
+    orderId?: string | null;
     postId?: string | null;
     title?: string | null;
     imageUrl?: string | null;
     price?: number | null;
     currency?: string | null;
-    transactionStatus?: "available" | "pending" | "sold" | null;
+    transactionStatus?: "available" | "pending" | "sold" | "unavailable" | null;
     sellerUserId?: string | null;
     buyerUserId?: string | null;
   } | null;
   canSellerUpdateTransactionStatus?: boolean;
   transactionReview?: {
-    transactionStatus?: "available" | "pending" | "sold" | null;
+    transactionStatus?: "available" | "pending" | "sold" | "unavailable" | null;
     viewerReview?: {
       id: string;
       rating: number;
@@ -269,13 +271,15 @@ export type MobileDirectConversationListItem = {
   blocking: boolean;
   blockedBy: boolean;
   canSendMedia: boolean;
+  orderId?: string | null;
   showroomContext?: {
+    orderId?: string | null;
     postId?: string | null;
     title?: string | null;
     imageUrl?: string | null;
     price?: number | null;
     currency?: string | null;
-    transactionStatus?: "available" | "pending" | "sold" | null;
+    transactionStatus?: "available" | "pending" | "sold" | "unavailable" | null;
     sellerUserId?: string | null;
     buyerUserId?: string | null;
   } | null;
@@ -299,6 +303,6 @@ export type MobileMessageRealtimeEvent = {
   conversationType?: "direct" | "showroom_transaction" | string | null;
   showroomPostId?: string | null;
   senderId?: string | null;
-  transactionStatus?: "available" | "pending" | "sold" | null;
+  transactionStatus?: "available" | "pending" | "sold" | "unavailable" | null;
   receivedAt: number;
 };

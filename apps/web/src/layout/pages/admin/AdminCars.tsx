@@ -102,6 +102,9 @@ const AdminCars = () => {
                     <CButton theme="outline-primary" onClick={() => navigate("/admin/hot-wheels-staging")}>
                         Hot Wheels Staging
                     </CButton>
+                    <CButton theme="outline-primary" onClick={() => navigate("/admin/cars/ai-cleanup")}>
+                        AI Cleanup
+                    </CButton>
                     <CButton theme="outline-primary" onClick={() => navigate("/admin/users")}>
                         User Roles
                     </CButton>

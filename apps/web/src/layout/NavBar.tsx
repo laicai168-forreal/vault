@@ -1,24 +1,25 @@
+import { useCart } from "../shopping/cart";
 import './NavBar.scss';
 
 import { useState } from 'react';
 import { FaChevronDown } from 'react-icons/fa';
 import { useDispatch, useSelector } from 'react-redux';
-import { Link, useNavigate, useMatch, createSearchParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useMatch, useSearchParams } from 'react-router-dom';
 
-import logo from '../assets/images/logo.png';
+import logo from '../assets/brand/garajoy-dark.svg';
 import defaultAvatar from '../assets/images/default-avatar.jpg';
 import CImage from '../components/common/CImage';
 import CSearchInput from '../components/CSearchInput';
 import useClickOutside from '../hooks/useClickOutSide';
 import useMessageInbox from '../hooks/useMessageInbox';
-import { updateFilter } from '../store/filter/filterSlice';
 import { AppDispatch, RootState } from '../store/store';
 import { signOut } from '../store/auth/authSlice';
 import { clearUserState } from '../store/user/userSlice';
 
 export default function NavBar() {
 	const navigate = useNavigate();
-	const isCars = useMatch("/cars");
+	const cartIds = useCart();
+	const isMarketplace = useMatch("/marketplace");
 	const dispatch = useDispatch<AppDispatch>();
 
 	const { isAuthenticated, authData } = useSelector((state: RootState) => state.auth);
@@ -26,8 +27,8 @@ export default function NavBar() {
 	const { totalUnreadCount } = useMessageInbox({
 		enabled: isAuthenticated && !currentUser?.messageNotificationsMuted,
 	});
-	const { filterData: { keyword } } = useSelector((state: RootState) => state.filter);
-	const [searchParams, setSearchParams] = useSearchParams();
+	const [searchParams] = useSearchParams();
+	const keyword = isMarketplace ? searchParams.get("keyword") || "" : "";
 	const [isDropDownOpened, setIsDropDownOpened] = useState(false);
 	const [isCarsDropDownOpened, setIsCarsDropDownOpened] = useState(false);
 	const isAdmin = currentUser?.role === 'admin';
@@ -38,21 +39,13 @@ export default function NavBar() {
 		setIsCarsDropDownOpened(false);
 	});
 
-	const handleSearchTextChange = (keyword: string) => {
-		if (keyword) {
-			if (!isCars) {
-				navigate({
-					pathname: "/cars",
-					search: createSearchParams({
-						key_word: keyword,
-					}).toString(),
-				});
-			}
-			const newParams = new URLSearchParams(searchParams);
-			newParams.set('key_word', keyword);
-			setSearchParams(newParams);
-		}
-	}
+	const handleSearchTextChange = (value: string) => {
+		const next = new URLSearchParams(isMarketplace ? searchParams : undefined);
+		const itemKeyword = value.trim();
+		if (itemKeyword) next.set("keyword", itemKeyword);
+		else next.delete("keyword");
+		navigate({ pathname: "/marketplace", search: next.toString() });
+	};
 
 	const handleLogout = () => {
 		dispatch(signOut({ userId: authData?.userData['cognito:username'] }))
@@ -72,12 +65,14 @@ export default function NavBar() {
 
 	return (
 		<nav className="nav">
-			<div>
-				<Link to="/home" className="nav-option nav-logo-option" >
-					<CImage src={logo} alt="logo" />
-				</Link>
+			<div className="nav-brand">
+				<Link to="/marketplace" className="nav-option nav-logo-option" aria-label="Garajoy home">
+					<CImage src={logo} alt="Garajoy raccoon logo" objectFit="contain" />
+				</Link><span className="nav-beta">Beta</span>
 			</div>
 			<div className="nav-page-options">
+				<Link to="/marketplace" className="nav-option">Marketplace</Link>
+				<Link to="/showroom" className="nav-option">Showroom</Link>
 				<div className="nav-inline-drop-down" ref={carsDropDownRef}>
 					<button className="nav-option nav-button" onClick={() => setIsCarsDropDownOpened(!isCarsDropDownOpened)}>
 						Cars
@@ -115,13 +110,12 @@ export default function NavBar() {
 						}
 					</div>
 				</div>
-				<Link to="/showroom" className="nav-option">Showroom</Link>
-				<Link to="/marketplace" className="nav-option">Marketplace</Link>
+				<Link to="/cart" className="nav-option nav-cart-link">Cart <span className="nav-cart-count">{cartIds.length}</span></Link>
 
 				{/* <Link to="/login" className="hover:text-blue-400">Login</Link> */}
 			</div>
 			<div className="nav-search">
-				<CSearchInput initialValue={keyword} onClick={(keyword) => handleSearchTextChange(keyword)} placeholder='Search Cars...' />
+				<CSearchInput initialValue={keyword} onClick={(keyword) => handleSearchTextChange(keyword)} placeholder='Search items…' />
 			</div>
 			<div className="nav-drop-down" ref={dropDownPanelRef}>
 				<button className="nav-option nav-button" onClick={() => setIsDropDownOpened(!isDropDownOpened)}>
@@ -198,13 +192,20 @@ export default function NavBar() {
 											</button>
 										}
 									</li>
-									<li>
+									{isAuthenticated && <li><button className="drop-down-button" onClick={() => handleDropDownButtonClick(() => navigate('/saved-items'))}>Saved items</button></li>}
+                                {isAuthenticated && <li><button className="drop-down-button" onClick={() => handleDropDownButtonClick(() => navigate('/purchases'))}>Orders &amp; Quotes</button></li>}
+									{isAuthenticated && <li><button className="drop-down-button" onClick={() => handleDropDownButtonClick(() => navigate('/seller-setup'))}>Seller Setup</button></li>}
+                                {isAuthenticated&&isAdmin&&<li><button className="drop-down-button" onClick={()=>handleDropDownButtonClick(()=>navigate('/admin/dashboard'))}>Production dashboard</button></li>}
+                                {isAuthenticated&&isAdmin&&<li><button className="drop-down-button" onClick={()=>handleDropDownButtonClick(()=>navigate('/order-reports'))}>Order concerns</button></li>}
+                                {isAuthenticated&&isAdmin&&<li><button className="drop-down-button" onClick={()=>handleDropDownButtonClick(()=>navigate('/feedback/review'))}>Feedback inbox</button></li>}
+                                {isAuthenticated && <li><button className="drop-down-button" onClick={() => handleDropDownButtonClick(() => navigate(isAdmin?'/sales?scope=platform':'/sales'))}>{isAdmin?'Business sales':'My sales'}</button></li>}
+                                <li>
 										{
 											isAuthenticated &&
 											<button
 												className="drop-down-button"
 												onClick={() => handleDropDownButtonClick(() => navigate('/orders'))}>
-												Order History
+												Transaction Chats
 											</button>
 										}
 									</li>
@@ -255,6 +256,16 @@ export default function NavBar() {
 												className="drop-down-button"
 												onClick={() => handleDropDownButtonClick(() => navigate('/admin/cars'))}>
 												Admin Maintenance
+											</button>
+										}
+									</li>
+									<li>
+										{
+											isAuthenticated && isAdmin &&
+											<button
+												className="drop-down-button"
+												onClick={() => handleDropDownButtonClick(() => navigate('/admin/cars/ai-cleanup'))}>
+												AI Cleanup
 											</button>
 										}
 									</li>

@@ -31,15 +31,17 @@ const CSearchInput = ({
 
     return (
         <div className="search-input-container">
-            <form onSubmit={(e) => handleSubmit(e)}>
+            <form role="search" onSubmit={(e) => handleSubmit(e)}>
                 <input 
+                    type="search"
+                    aria-label={placeholder || "Search"}
                     name="search-input-input" 
                     className="search-input-input" 
                     value={searchText} 
                     placeholder={placeholder}
                     onChange={handleSearchTextChange} 
                 />
-                <button className="search-input-button" type="submit">
+                <button className="search-input-button" type="submit" aria-label="Search">
                     <FaSearch />
                 </button>
             </form>

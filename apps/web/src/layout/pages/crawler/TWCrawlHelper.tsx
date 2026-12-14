@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from "react";
 import { v4 as uuid } from "uuid";
 
-import { CrawlerParams, runTarmacTask } from "../../../api/carDataCrawlerApi";
+import { CrawlerParams, runTarmacTask, getCrawlerJobResult } from "../../../api/carDataCrawlerApi";
 import { pollCrawlerLog } from "../../../api/logApi";
 import CrawlerLogTable from "./shared/CrawlerLogTable";
 import CrawlerProgressPanel from "./shared/CrawlerProgressPanel";
@@ -227,10 +227,9 @@ const TWCrawlHelper = () => {
             catalog_url: catalogUrl.trim(),
         };
 
-        const pollPromise = pollLogs(jobId);
-        const response = await runTarmacTask(crawlBody);
-        await pollPromise;
-        return response;
+        await runTarmacTask(crawlBody);
+        await pollLogs(jobId);
+        return getCrawlerJobResult(jobId);
     };
 
     const handleFetchProductUrlSubmit = async (e: React.FormEvent) => {
@@ -274,7 +273,7 @@ const TWCrawlHelper = () => {
                 override,
             };
 
-            runTarmacTask(crawlBody).catch((err) => console.log(err));
+            await runTarmacTask(crawlBody);
             await pollLogs(jobId, checkFinished);
         }
     };

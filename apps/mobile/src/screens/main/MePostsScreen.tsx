@@ -18,6 +18,7 @@ import { MobileShowroomPost } from "../../types/showroom";
 
 type MePostsScreenProps = {
   onBack: () => void;
+  onCreate?: () => void;
   onOpenPost?: (postId: string) => void;
 };
 
@@ -25,7 +26,11 @@ type PostFilter = "all" | "display_only" | "selling";
 
 const PAGE_SIZE = 20;
 
-export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
+export function MePostsScreen({
+  onBack,
+  onOpenPost,
+  onCreate,
+}: MePostsScreenProps) {
   const [items, setItems] = useState<MobileShowroomPost[]>([]);
   const [total, setTotal] = useState(0);
   const [filter, setFilter] = useState<PostFilter>("all");
@@ -37,7 +42,7 @@ export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
   const loadPage = async (
     offset: number,
     replace = false,
-    nextFilter: PostFilter = filter
+    nextFilter: PostFilter = filter,
   ) => {
     const me = await fetchMobileCurrentUserProfile();
     if (!me.id) {
@@ -52,7 +57,7 @@ export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
     });
 
     setItems((current) =>
-      replace ? response.items || [] : [...current, ...(response.items || [])]
+      replace ? response.items || [] : [...current, ...(response.items || [])],
     );
     setTotal(response.total || 0);
   };
@@ -115,7 +120,10 @@ export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
     <Pressable style={styles.card} onPress={() => onOpenPost?.(item.id)}>
       <View style={styles.imageFrame}>
         {item.images?.[0]?.imageUrl ? (
-          <Image source={{ uri: item.images[0].imageUrl }} style={styles.image} />
+          <Image
+            source={{ uri: item.images[0].imageUrl }}
+            style={styles.image}
+          />
         ) : (
           <View style={styles.imageFallback}>
             <Text style={styles.imageFallbackText}>No Image</Text>
@@ -136,9 +144,7 @@ export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
           {item.description || "No description"}
         </Text>
         <View style={styles.metaRow}>
-          <Text style={styles.metaText}>
-            {item.like_count || 0} likes
-          </Text>
+          <Text style={styles.metaText}>{item.like_count || 0} likes</Text>
           <Text style={styles.metaText}>
             {item.comment_count || 0} comments
           </Text>
@@ -161,7 +167,10 @@ export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
       <View style={styles.centerState}>
         <Text style={styles.centerTitle}>Could not load posts</Text>
         <Text style={styles.centerCopy}>{errorMessage}</Text>
-        <Pressable style={styles.retryButton} onPress={() => void handleRefresh()}>
+        <Pressable
+          style={styles.retryButton}
+          onPress={() => void handleRefresh()}
+        >
           <Text style={styles.retryButtonText}>Try Again</Text>
         </Pressable>
       </View>
@@ -185,8 +194,32 @@ export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
             <Ionicons name="chevron-back" size={18} color={colors.text} />
             <Text style={styles.backText}>Back</Text>
           </Pressable>
-          <Text style={styles.heading}>Posts</Text>
-          <Text style={styles.subheading}>{total} post{total === 1 ? "" : "s"}</Text>
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+            }}
+          >
+            <Text style={styles.heading}>Posts</Text>
+            {onCreate && (
+              <Pressable
+                onPress={onCreate}
+                style={{
+                  backgroundColor: colors.primary,
+                  padding: 12,
+                  borderRadius: 24,
+                }}
+              >
+                <Text style={{ color: "#fff", fontWeight: "700" }}>
+                  + Sell an item
+                </Text>
+              </Pressable>
+            )}
+          </View>
+          <Text style={styles.subheading}>
+            {total} post{total === 1 ? "" : "s"}
+          </Text>
           <View style={styles.filterRow}>
             {[
               { key: "all", label: "All" },
@@ -212,7 +245,9 @@ export function MePostsScreen({ onBack, onOpenPost }: MePostsScreenProps) {
               );
             })}
           </View>
-          {!!errorMessage && <Text style={styles.inlineError}>{errorMessage}</Text>}
+          {!!errorMessage && (
+            <Text style={styles.inlineError}>{errorMessage}</Text>
+          )}
         </View>
       }
       ListEmptyComponent={

@@ -17,7 +17,8 @@
 
 .listing-card {
   min-width: 0;
-  height: 100%;
+  height: auto;
+  box-sizing: border-box;
 }
 
 @media (min-width: 500px) {

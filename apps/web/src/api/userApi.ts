@@ -241,7 +241,7 @@ export const listDirectConversations = async (
 
 export const sendDirectMessage = async (
     userId: string,
-    payload: { text: string },
+    payload: { imageIds?:string[]; text: string },
     idToken?: string
 ): Promise<DirectConversationResponse> => {
     const response = await api.post(`/users/messages/direct/${userId}`, payload, {
@@ -265,7 +265,7 @@ export const markDirectConversationRead = async (
 export const getShowroomTransactionConversation = async (
     postId: string,
     userId: string,
-    params?: { limit?: number; before?: string },
+    params?: { limit?: number; before?: string; orderId?:string; bundle?:string },
     idToken?: string,
 ): Promise<DirectConversationResponse> => {
     const response = await api.get(`/users/messages/showroom/${postId}/${userId}`, {
@@ -279,7 +279,7 @@ export const getShowroomTransactionConversation = async (
 export const sendShowroomTransactionMessage = async (
     postId: string,
     userId: string,
-    payload: { text: string },
+    payload: { imageIds?:string[]; text: string; orderId?:string; bundlePostIds?:string[] },
     idToken?: string,
 ): Promise<DirectConversationResponse> => {
     const response = await api.post(`/users/messages/showroom/${postId}/${userId}`, payload, {
@@ -292,9 +292,10 @@ export const sendShowroomTransactionMessage = async (
 export const markShowroomTransactionRead = async (
     postId: string,
     userId: string,
-    idToken?: string,
+    idToken?: string, options?:{orderId?:string;bundle?:string},
 ): Promise<{ message: string }> => {
     const response = await api.post(`/users/messages/showroom/${postId}/${userId}/read`, undefined, {
+        params:options,
         headers: getBearerAuthHeaders(idToken),
     });
 
@@ -381,3 +382,5 @@ export const removeFollower = async (
 
     return response.data;
 };
+
+export async function uploadChatPhoto(body:{requestKey:string;targetUserId:string;postId?:string;orderId?:string;bundlePostIds?:string[];data:string}):Promise<{id:string}>{return (await api.post('/users/messages/images',body,{timeout:30000})).data;}

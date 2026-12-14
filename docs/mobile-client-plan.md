@@ -325,6 +325,28 @@ Recommended next migration order after Cars:
 
 This phase merges the next mobile product improvements that came up during hands-on review. These are not random polish items; they are the current enhancement backlog that should shape the next mobile iterations.
 
+## Product Direction
+
+### Release 1 Identity
+
+- Working app name: `Scale Garage`
+- Why this direction fits:
+  - broad enough for licensed diecast, unofficial model makers, customs, and later car-related art
+  - `garage` carries the right collector + marketplace feeling and also hints at the spirit of a garage sale
+  - it avoids overly generic `Car...` naming while still feeling automotive and collectible
+
+### Long-Term Marketplace Direction
+
+- `Scale Garage` should act as a baby version of a broader future marketplace app
+- the long-term product direction is:
+  - stronger seller identity
+  - direct buyer/seller communication
+  - lower-fee trading than large resale platforms
+  - support for store-like sellers and service reputation
+  - multiple sellers competing on price, shipping, and ratings
+- users from `Scale Garage` should be able to carry their profile and reputation into that larger marketplace later
+- this broader marketplace direction is intentionally long-term and not expected in the near release window
+
 ### Me Enhancements
 
 - [x] Make top hero stats actionable
@@ -384,6 +406,11 @@ This phase merges the next mobile product improvements that came up during hands
 - [x] Improve filters
   - [x] fix order-by-release-time behavior
   - [x] add `show my collections only`
+- [ ] Strengthen user-contributed catalog data before release
+  - current suggest / correct-info flow exists but is still lightweight
+  - allow richer user-added car-category / catalog data contributions
+  - make the contribution flow feel more shareable and more useful to other collectors
+  - this should be considered a pre-release improvement, not a Phase 2 showroom expansion
 - [ ] Improve search
   - [x] search already exists in Cars
   - [ ] make Cars search stronger
@@ -426,6 +453,52 @@ These are intentionally deferred items that can wait until after the initial rel
 - [ ] Release to App Store first
 - [ ] Release to Google Play after App Store
 
+## Release Preparation
+
+These are the immediate steps to move `Scale Garage` toward a real iOS release without forcing a public launch too early.
+
+### Phase 1: App Identity
+
+- [x] choose a working app name
+  - current working name: `Scale Garage`
+- [x] update Expo app display name / slug
+- [x] choose the final iOS bundle identifier
+  - current iOS bundle identifier: `com.laicai.scalegarage`
+- [x] decide whether the first distribution target is:
+  - chosen target: `small invited external TestFlight`
+  - internal testing can still happen first before expanding the invite list
+  - eventual public App Store listing comes later, after TestFlight polish
+
+### Phase 2: Store + Build Setup
+
+- [x] create `eas.json`
+- [x] configure iOS production build profile
+- [x] add iOS bundle identifier to Expo config
+- [ ] create Apple Developer account / confirm membership
+- [ ] create App Store Connect app record
+- [ ] decide seller identity:
+  - personal name
+  - organization name
+
+### Phase 3: Submission Assets
+
+- [ ] app icon
+- [ ] launch / splash polish review
+- [ ] App Store screenshots
+- [ ] app description
+- [ ] keywords
+- [ ] privacy policy URL
+- [ ] support URL
+- [ ] age rating / content answers
+
+### Phase 4: First Distribution
+
+- [ ] build first iOS production `.ipa`
+- [ ] upload to TestFlight
+- [ ] invite internal testers first
+- [ ] then invite a small external tester group if needed
+- [ ] collect bugs and polish before App Review
+
 ### Enhancement Summary
 
 The clearest enhancement themes now are:
@@ -435,3 +508,9 @@ The clearest enhancement themes now are:
 - deepen mobile collection-management and liked-list flows
 - improve settings/profile editing quality
 - broaden showroom content types beyond the initial commerce/display split
+
+## December 4, 2026 — Garajoy posting release
+
+The next mobile milestone is an internal iOS TestFlight build for the owner to photograph and list items from an iPhone. Selling now has its own CAD composer with condition choices, seller origin defaults, shipping/meetup choices, compact photo cards, JPEG conversion, upload retry, device drafts and optional diecast catalog links. Showroom creation stays independent. Existing posts can be edited and owners can manage availability through the live API.
+
+Keep the existing Expo project and iOS bundle identifier. Use the enrolled Apple account selected by the user, not the old development email. Current signing, build and device acceptance status is recorded in `docs/ios-testflight-checklist.md`; implementation does not mean a TestFlight build has already been uploaded. Full native commerce parity and public App Store release follow after this posting milestone.

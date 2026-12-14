@@ -20,7 +20,9 @@ import {
   fetchMobileShowroomViewerState,
   likeMobileShowroomPost,
   unlikeMobileShowroomPost,
+  updateMobileSellingStatus,
 } from "../../services/showroom";
+import { SelectionField } from "../../components/SelectionField";
 import { fetchMobileCurrentUserProfile } from "../../services/userProfile";
 import { colors } from "../../theme/colors";
 import {
@@ -32,7 +34,7 @@ type ShowroomDetailScreenProps = {
   postId: string;
   onBack: () => void;
   onMessageSeller?: (post: MobileShowroomPost) => void;
-  onEditPost?: (postId: string) => void;
+  onEditPost?: (postId: string, postType: "selling" | "display_only") => void;
   onOpenProfile?: (userId: string) => void;
   onOpenTag?: (tag: string) => void;
   onOpenCarFilter?: (carId: string, label?: string | null) => void;
@@ -81,6 +83,7 @@ export function ShowroomDetailScreen({
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [commentText, setCommentText] = useState("");
   const [loading, setLoading] = useState(true);
+  const [changingStatus, setChangingStatus] = useState(false);
   const [liking, setLiking] = useState(false);
   const [postingComment, setPostingComment] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -93,12 +96,15 @@ export function ShowroomDetailScreen({
       setErrorMessage(null);
 
       try {
-        const [nextPost, nextComments, viewerState, currentUser] = await Promise.all([
-          fetchMobileShowroomPost(postId),
-          fetchMobileShowroomComments(postId, { limit: 100, offset: 0 }),
-          fetchMobileShowroomViewerState(postId).catch(() => ({ viewerHasLiked: false })),
-          fetchMobileCurrentUserProfile().catch(() => null),
-        ]);
+        const [nextPost, nextComments, viewerState, currentUser] =
+          await Promise.all([
+            fetchMobileShowroomPost(postId),
+            fetchMobileShowroomComments(postId, { limit: 100, offset: 0 }),
+            fetchMobileShowroomViewerState(postId).catch(() => ({
+              viewerHasLiked: false,
+            })),
+            fetchMobileCurrentUserProfile().catch(() => null),
+          ]);
 
         if (cancelled) return;
         setPost(nextPost);
@@ -124,8 +130,10 @@ export function ShowroomDetailScreen({
   }, [postId]);
 
   const selectedImage = useMemo(
-    () => post?.images?.[selectedImageIndex]?.imageUrl || post?.images?.[0]?.imageUrl,
-    [post?.images, selectedImageIndex]
+    () =>
+      post?.images?.[selectedImageIndex]?.imageUrl ||
+      post?.images?.[0]?.imageUrl,
+    [post?.images, selectedImageIndex],
   );
   const canMessageSeller =
     post?.post_type === "selling" &&
@@ -170,7 +178,7 @@ export function ShowroomDetailScreen({
               ...current,
               comment_count: (current.comment_count || 0) + 1,
             }
-          : current
+          : current,
       );
     } catch (error: any) {
       setErrorMessage(error?.message || "Failed to post comment.");
@@ -220,7 +228,9 @@ export function ShowroomDetailScreen({
         </Text>
       </View>
 
-      {errorMessage ? <Text style={styles.inlineError}>{errorMessage}</Text> : null}
+      {errorMessage ? (
+        <Text style={styles.inlineError}>{errorMessage}</Text>
+      ) : null}
 
       <ScrollView
         contentContainerStyle={styles.content}
@@ -232,7 +242,10 @@ export function ShowroomDetailScreen({
           onPress={() => post.author?.id && onOpenProfile?.(post.author.id)}
         >
           {post.author?.profile_image_url ? (
-            <Image source={{ uri: post.author.profile_image_url }} style={styles.authorAvatar} />
+            <Image
+              source={{ uri: post.author.profile_image_url }}
+              style={styles.authorAvatar}
+            />
           ) : (
             <View style={styles.authorAvatarFallback}>
               <Text style={styles.authorAvatarFallbackText}>
@@ -241,7 +254,9 @@ export function ShowroomDetailScreen({
             </View>
           )}
           <View style={styles.authorCopy}>
-            <Text style={styles.authorName}>{post.author?.username || "Collector"}</Text>
+            <Text style={styles.authorName}>
+              {post.author?.username || "Collector"}
+            </Text>
             <Text style={styles.authorMeta}>
               {formatDate(post.published_at || post.created_at)}
             </Text>
@@ -252,14 +267,22 @@ export function ShowroomDetailScreen({
                 {post.post_type === "selling" ? "Selling" : "Display"}
               </Text>
             </View>
-            <Ionicons name="chevron-forward" size={16} color={colors.textMuted} />
+            <Ionicons
+              name="chevron-forward"
+              size={16}
+              color={colors.textMuted}
+            />
           </View>
         </Pressable>
 
         {selectedImage ? (
           <View style={styles.galleryWrap}>
             <View style={styles.heroImageFrame}>
-              <Image source={{ uri: selectedImage }} style={styles.heroImage} resizeMode="contain" />
+              <Image
+                source={{ uri: selectedImage }}
+                style={styles.heroImage}
+                resizeMode="contain"
+              />
             </View>
             {(post.images || []).length > 1 ? (
               <ScrollView
@@ -276,7 +299,10 @@ export function ShowroomDetailScreen({
                     ]}
                     onPress={() => setSelectedImageIndex(index)}
                   >
-                    <Image source={{ uri: image.imageUrl }} style={styles.thumbImage} />
+                    <Image
+                      source={{ uri: image.imageUrl }}
+                      style={styles.thumbImage}
+                    />
                   </Pressable>
                 ))}
               </ScrollView>
@@ -286,7 +312,9 @@ export function ShowroomDetailScreen({
 
         <View style={styles.titleBlock}>
           <Text style={styles.postTitle}>{post.title}</Text>
-          {!!formatPrice(post) && <Text style={styles.postPrice}>{formatPrice(post)}</Text>}
+          {!!formatPrice(post) && (
+            <Text style={styles.postPrice}>{formatPrice(post)}</Text>
+          )}
           <Text style={styles.postDescription}>{post.description}</Text>
           {canMessageSeller ? (
             <Pressable
@@ -304,22 +332,73 @@ export function ShowroomDetailScreen({
           {canEditPost ? (
             <Pressable
               style={styles.editPostButton}
-              onPress={() => onEditPost?.(post.id)}
+              onPress={() => onEditPost?.(post.id, post.post_type)}
             >
-              <Ionicons
-                name="create-outline"
-                size={17}
-                color={colors.text}
-              />
+              <Ionicons name="create-outline" size={17} color={colors.text} />
               <Text style={styles.editPostButtonText}>Edit Post</Text>
             </Pressable>
           ) : null}
         </View>
 
+        {canEditPost && post.post_type === "selling" && (
+          <View style={{ paddingHorizontal: 16 }}>
+            <SelectionField
+              label="Listing availability"
+              value={
+                post.selling_details?.sellingStatus ||
+                post.selling_details?.selling_status ||
+                "available"
+              }
+              disabled={
+                changingStatus ||
+                (post.selling_details?.sellingStatus ||
+                  post.selling_details?.selling_status) === "sold"
+              }
+              options={[
+                { value: "available", label: "Available" },
+                { value: "pending", label: "Pending" },
+                { value: "unavailable", label: "Unavailable" },
+                ...((post.selling_details?.sellingStatus ||
+                  post.selling_details?.selling_status) === "sold"
+                  ? [{ value: "sold", label: "Sold" }]
+                  : []),
+              ]}
+              onChange={async (value) => {
+                if (value === "sold" || changingStatus) return;
+                setChangingStatus(true);
+                setErrorMessage(null);
+                try {
+                  setPost(
+                    await updateMobileSellingStatus(
+                      post.id,
+                      value as "available" | "pending" | "unavailable",
+                    ),
+                  );
+                } catch (error: any) {
+                  setErrorMessage(
+                    error.message || "Could not update availability.",
+                  );
+                } finally {
+                  setChangingStatus(false);
+                }
+              }}
+            />
+            <Text style={{ color: colors.textMuted, marginBottom: 12 }}>
+              Pending items stay visible but cannot be purchased. Unavailable
+              items are hidden from Marketplace. Paid orders are marked sold
+              automatically.
+            </Text>
+          </View>
+        )}
+
         {!!post.tags?.length && (
           <View style={styles.tagsWrap}>
             {post.tags.map((tag) => (
-              <Pressable key={tag} style={styles.tagChip} onPress={() => onOpenTag?.(tag)}>
+              <Pressable
+                key={tag}
+                style={styles.tagChip}
+                onPress={() => onOpenTag?.(tag)}
+              >
                 <Text style={styles.tagChipText}>#{tag}</Text>
               </Pressable>
             ))}
@@ -337,7 +416,7 @@ export function ShowroomDetailScreen({
                   onPress={() =>
                     onOpenCarFilter?.(
                       car.id,
-                      car.title || car.originalId || car.brand || "Linked car"
+                      car.title || car.originalId || car.brand || "Linked car",
                     )
                   }
                 >
@@ -352,7 +431,10 @@ export function ShowroomDetailScreen({
 
         <View style={styles.actionRow}>
           <Pressable
-            style={[styles.actionButton, viewerHasLiked && styles.actionButtonActive]}
+            style={[
+              styles.actionButton,
+              viewerHasLiked && styles.actionButtonActive,
+            ]}
             disabled={liking}
             onPress={() => void handleToggleLike()}
           >
@@ -371,8 +453,14 @@ export function ShowroomDetailScreen({
             </Text>
           </Pressable>
           <View style={styles.statPill}>
-            <Ionicons name="chatbubble-outline" size={15} color={colors.textMuted} />
-            <Text style={styles.statPillText}>{post.comment_count || 0} Comments</Text>
+            <Ionicons
+              name="chatbubble-outline"
+              size={15}
+              color={colors.textMuted}
+            />
+            <Text style={styles.statPillText}>
+              {post.comment_count || 0} Comments
+            </Text>
           </View>
         </View>
 
@@ -390,7 +478,8 @@ export function ShowroomDetailScreen({
             <Pressable
               style={[
                 styles.commentSendButton,
-                (!commentText.trim() || postingComment) && styles.commentSendButtonDisabled,
+                (!commentText.trim() || postingComment) &&
+                  styles.commentSendButtonDisabled,
               ]}
               disabled={!commentText.trim() || postingComment}
               onPress={() => void handleCreateComment()}
@@ -407,7 +496,10 @@ export function ShowroomDetailScreen({
                 <View style={styles.commentHeader}>
                   <View style={styles.commentAuthorRow}>
                     {comment.author?.profile_image_url ? (
-                      <Image source={{ uri: comment.author.profile_image_url }} style={styles.commentAvatar} />
+                      <Image
+                        source={{ uri: comment.author.profile_image_url }}
+                        style={styles.commentAvatar}
+                      />
                     ) : (
                       <View style={styles.commentAvatarFallback}>
                         <Text style={styles.commentAvatarFallbackText}>
@@ -419,7 +511,9 @@ export function ShowroomDetailScreen({
                       <Text style={styles.commentAuthor}>
                         {comment.author?.username || "Collector"}
                       </Text>
-                      <Text style={styles.commentDate}>{formatDate(comment.created_at)}</Text>
+                      <Text style={styles.commentDate}>
+                        {formatDate(comment.created_at)}
+                      </Text>
                     </View>
                   </View>
                 </View>

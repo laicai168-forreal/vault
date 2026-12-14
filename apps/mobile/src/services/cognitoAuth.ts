@@ -19,6 +19,26 @@ type CognitoResponse = {
   };
 };
 
+export class CognitoRequestError extends Error {
+  constructor(message: string, readonly code: string) {
+    super(message);
+    this.name = code;
+  }
+}
+
+const INVALID_SESSION_ERROR_CODES = new Set([
+  "NotAuthorizedException",
+  "UserNotFoundException",
+  "PasswordResetRequiredException",
+]);
+
+export function isInvalidCognitoSessionError(error: unknown) {
+  return (
+    error instanceof CognitoRequestError &&
+    INVALID_SESSION_ERROR_CODES.has(error.code)
+  );
+}
+
 async function cognitoRequest<TBody extends Record<string, unknown>>(
   target: string,
   body: TBody
@@ -38,9 +58,7 @@ async function cognitoRequest<TBody extends Record<string, unknown>>(
     const errorMessage =
       data?.message || data?.Message || "Cognito request failed";
     const errorName = data?.__type?.split("#").pop() || data?.code || "Error";
-    const error = new Error(errorMessage) as Error & { name?: string };
-    error.name = errorName;
-    throw error;
+    throw new CognitoRequestError(errorMessage, errorName);
   }
 
   return data as CognitoResponse;

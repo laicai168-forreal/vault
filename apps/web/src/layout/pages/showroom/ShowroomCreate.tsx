@@ -1,9 +1,14 @@
+import {getSellerPaymentSetup, SellerPaymentSetup as PayoutSetup} from "../../../api/commerceApi";
+import {clampMoney} from '../../../shopping/moneyInput';
+import {getSellerProfile,SellerProfile} from '../../../api/commerceApi';
+import CanadaDestinationFields from '../../../shopping/CanadaDestinationFields';
+import {postalError,normalizePostal} from '../../../shopping/canadianPostal';
 import "./Showroom.scss";
 
 import { useEffect, useMemo, useReducer, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 
-import { createShowroomImageUpload, createShowroomPost, getShowroomPost, updateShowroomPost } from "../../../api/showroomApi";
+import { createShowroomImageUpload, createShowroomPost, getShowroomPost, updateShowroomPost, getListingOrigin } from "../../../api/showroomApi";
 import { fetchCars } from "../../../api/carApi";
 import CButton from "../../../components/common/CButton";
 import CContainer from "../../../components/common/CContainer";
@@ -20,10 +25,12 @@ type FormState = {
     description: string;
     tags: string;
     price: string;
+    quantity: string;
     currency: string;
     condition: string;
     location: string;
     shippingSupported: boolean;
+    pickupSupported:boolean; postalCode:string; province:string;
 };
 
 const getObjectKeyFromUrl = (value?: string) => {
@@ -40,20 +47,30 @@ export default function ShowroomCreate() {
     const navigate = useNavigate();
     const { postId } = useParams();
     const isEditing = !!postId;
+    const location=useLocation();
+    const sellingRoute=location.pathname.startsWith('/marketplace');
+    const [payout,setPayout]=useState<PayoutSetup|null>(null);
+    const [wasShipping,setWasShipping]=useState(false);
+    const [payoutChecking,setPayoutChecking]=useState(false);
+    async function checkPayout(){setPayoutChecking(true);try{setPayout(await getSellerPaymentSetup());}catch{setPayout(null);}finally{setPayoutChecking(false);}}
+    useEffect(()=>{void checkPayout();},[]);
+    const [sellerProfile,setSellerProfile]=useState<SellerProfile|null>(null);
+    useEffect(()=>{let active=true;getSellerProfile().then(p=>{if(active)setSellerProfile(p);}).catch(()=>{});return()=>{active=false;};},[]);
     const fileInputRef = useRef<HTMLInputElement>(null);
     const [formData, updateFormData] = useReducer((prev: FormState, next: Partial<FormState>) => ({
         ...prev,
         ...next,
     }), {
-        postType: "display_only",
+        postType: sellingRoute?"selling":"display_only",
         title: "",
         description: "",
         tags: "",
-        price: "",
-        currency: "USD",
+        price: "", quantity:"1",
+        currency: "CAD",
         condition: "",
         location: "",
         shippingSupported: false,
+        pickupSupported:true, postalCode:"", province:"",
     });
     const [images, setImages] = useState<ShowroomPendingImage[]>([]);
     const [linkedCars, setLinkedCars] = useState<Array<{ id: string; title?: string; original_id?: string; brand?: string }>>([]);
@@ -64,6 +81,14 @@ export default function ShowroomCreate() {
     const [saving, setSaving] = useState(false);
     const [loadingPost, setLoadingPost] = useState(false);
     const [error, setError] = useState<string | null>(null);
+
+    useEffect(()=>{
+        if(postId||!sellerProfile)return;
+        if(!formData.postalCode&&!formData.province&&sellerProfile.postalCode&&sellerProfile.province)
+            updateFormData({postalCode:sellerProfile.postalCode,province:sellerProfile.province});
+        // Fill a new listing once settings arrive; never overwrite an item edit or typed origin.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    },[sellerProfile,postId]);
 
     const normalizedTags = useMemo(() => {
         return formData.tags
@@ -82,14 +107,19 @@ export default function ShowroomCreate() {
         setError(null);
 
         getShowroomPost(postId)
-            .then((post) => {
+            .then(async (post) => {
                 if (!mounted) return;
 
+                const origin=post.post_type==='selling'?await getListingOrigin(post.id):{postalCode:"",province:""};
+                if(!mounted)return;
+                setWasShipping(post.post_type==='selling'&&!!(post.selling_details?.shippingSupported??post.selling_details?.shipping_supported));
                 updateFormData({
-                    postType: post.post_type,
+                    postType: post.post_type, postalCode:origin.postalCode, province:origin.province,
+                    pickupSupported:post.selling_details?.pickupSupported??post.selling_details?.pickup_supported??true,
                     title: post.title || "",
                     description: post.description || "",
                     tags: (post.tags || []).join(" "),
+                    quantity:String(post.selling_details?.quantity??1),
                     price: post.selling_details?.price != null ? String(post.selling_details.price) : "",
                     currency: post.selling_details?.currency || "USD",
                     condition: post.selling_details?.condition || "",
@@ -177,13 +207,17 @@ export default function ShowroomCreate() {
                     contentType: file.type || "application/octet-stream",
                 });
 
-                await fetch(upload.uploadUrl, {
+                const uploadResponse = await fetch(upload.uploadUrl, {
                     method: "PUT",
                     headers: {
                         "Content-Type": file.type || "application/octet-stream",
                     },
                     body: file,
                 });
+
+                if (!uploadResponse.ok) {
+                    throw new Error(`Image upload failed (${uploadResponse.status}). Please try again.`);
+                }
 
                 uploadedImages.push({
                     objectKey: upload.objectKey,
@@ -247,6 +281,14 @@ export default function ShowroomCreate() {
         setError(null);
 
         try {
+            if(formData.postType==='selling'){
+                if(!/^\d+$/.test(formData.quantity)||Number(formData.quantity)<(isEditing?0:1)||Number(formData.quantity)>999999)throw new Error(isEditing?'Enter a whole-number stock quantity of zero or more.':'Enter a positive whole-number quantity.');
+                if(formData.shippingSupported&&(!isEditing||!wasShipping)&&!(payout?.accountLinked&&payout.state==='ready'))throw new Error('Complete Stripe verification and payout setup before publishing a shipping listing.');
+                if(!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(formData.price)||Number(formData.price)<=0)throw new Error('Enter a price above $0 with no more than 2 digits after the decimal point.');
+                if(!formData.shippingSupported&&!formData.pickupSupported)throw new Error('Select shipping, local meetup, or both.');
+                const postal=formData.postalCode||sellerProfile?.postalCode||'';const province=formData.province||sellerProfile?.province||'';
+                const problem=postalError(postal,province);if(problem)throw new Error(problem+' Complete basic seller settings if you need a default origin.');
+            }
             const payload: CreateShowroomPostPayload = {
                 postType: formData.postType,
                 title: formData.title.trim(),
@@ -260,11 +302,12 @@ export default function ShowroomCreate() {
                     sortOrder: index,
                 })),
                 sellingDetails: formData.postType === "selling" ? {
-                    price: Number(formData.price),
-                    currency: formData.currency || "USD",
+                    price: Number(formData.price), quantity:Number(formData.quantity),
+                    currency: formData.currency || "CAD",
                     condition: formData.condition || null,
                     location: formData.location || null,
-                    shippingSupported: formData.shippingSupported,
+                    shippingSupported: formData.shippingSupported, pickupSupported:formData.pickupSupported,
+                    postalCode:normalizePostal(formData.postalCode||sellerProfile?.postalCode||''),province:formData.province||sellerProfile?.province||'',
                 } : null,
             };
 
@@ -272,7 +315,7 @@ export default function ShowroomCreate() {
                 ? await updateShowroomPost(postId, payload)
                 : await createShowroomPost(payload);
 
-            navigate(`/showroom/${created.id}`);
+            navigate(`/${created.post_type==='selling'?'marketplace':'showroom'}/${created.id}`);
         } catch (saveError: any) {
             setError(saveError?.response?.data?.detail || saveError?.message || `Failed to ${isEditing ? "update" : "create"} showroom post.`);
         } finally {
@@ -284,7 +327,7 @@ export default function ShowroomCreate() {
         <CContainer className="showroom-page showroom-create-page">
             <div className="showroom-header">
                 <div>
-                    <h1>{isEditing ? "Edit Post" : "Create Showroom Post"}</h1>
+                    <h1>{isEditing?"Edit your post":sellingRoute?"Sell a find":"Create showroom post"}</h1><p>{sellingRoute?"Photos, an honest description and one simple delivery arrangement.":"Show your collection to fellow fans. Selling is a separate flow in the marketplace."}</p>
                 </div>
             </div>
 
@@ -296,96 +339,6 @@ export default function ShowroomCreate() {
                 <div className="showroom-empty">Loading post...</div>
             ) : (
             <form className="showroom-form" onSubmit={handleSubmit}>
-                <div className="showroom-form-grid">
-                    <label className="showroom-select-field">
-                        <span>Post Type</span>
-                        <select
-                            value={formData.postType}
-                            onChange={(event) => updateFormData({ postType: event.target.value as FormState["postType"] })}
-                        >
-                            <option value="display_only">Display Only</option>
-                            <option value="selling">Selling</option>
-                        </select>
-                    </label>
-                    <CInput
-                        label="Title"
-                        fieldKey="title"
-                        name="title"
-                        value={formData.title}
-                        onChange={handleFieldChange}
-                        required
-                    />
-                </div>
-
-                <CInput
-                    label="Description"
-                    fieldKey="description"
-                    name="description"
-                    value={formData.description}
-                    onChange={handleFieldChange}
-                    multiline
-                    rows={8}
-                />
-
-                <CInput
-                    label="Tags"
-                    fieldKey="tags"
-                    name="tags"
-                    value={formData.tags}
-                    onChange={handleFieldChange}
-                    tip="Use spaces or commas, for example: #porsche #rwb #tarmacworks"
-                />
-
-                {formData.postType === "selling" && (
-                    <div className="showroom-selling-editor">
-                        <p className="showroom-selling-note">
-                            Selling posts stay lightweight for now. Use messaging to discuss availability, condition, payment, shipping, and tracking until the later marketplace phases are ready.
-                        </p>
-                        <div className="showroom-form-grid">
-                            <CInput
-                                label="Price"
-                                fieldKey="price"
-                                name="price"
-                                type="number"
-                                value={formData.price}
-                                onChange={handleFieldChange}
-                                required
-                            />
-                            <CInput
-                                label="Currency"
-                                fieldKey="currency"
-                                name="currency"
-                                value={formData.currency}
-                                onChange={handleFieldChange}
-                            />
-                            <CInput
-                                label="Condition"
-                                fieldKey="condition"
-                                name="condition"
-                                value={formData.condition}
-                                onChange={handleFieldChange}
-                                tip="Example: sealed card, loose mint, opened box, shelf wear."
-                            />
-                            <CInput
-                                label="Location"
-                                fieldKey="location"
-                                name="location"
-                                value={formData.location}
-                                onChange={handleFieldChange}
-                                tip="Useful for local meetup or rough shipping expectations."
-                            />
-                            <label className="showroom-checkbox-field">
-                                <input
-                                    type="checkbox"
-                                    checked={formData.shippingSupported}
-                                    onChange={(event) => updateFormData({ shippingSupported: event.target.checked })}
-                                />
-                                <span>Shipping supported</span>
-                            </label>
-                        </div>
-                    </div>
-                )}
-
                 <div className="showroom-section">
                     <div className="showroom-section-header">
                         <h2>Images</h2>
@@ -403,19 +356,19 @@ export default function ShowroomCreate() {
                         onChange={handleImageSelection}
                     />
                     {!!images.length && (
-                        <div className="showroom-media-grid">
+                        <div className="listing-image-grid">
                             {images.map((image, index) => (
                                 <div key={image.objectKey} className="showroom-media-card">
                                     <div className="showroom-media-preview">
                                         {image.fileUrl ? (
-                                            <img src={image.fileUrl} alt={image.fileName} />
+                                            <img src={image.fileUrl} alt={`Listing photo ${index+1}`} />
                                         ) : (
-                                            <div className="showroom-media-fallback">{image.fileName}</div>
+                                            <div className="showroom-media-fallback">Photo {index+1}</div>
                                         )}
                                         {index === 0 && <span className="showroom-media-cover-badge">Cover</span>}
                                     </div>
                                     <div className="showroom-media-meta">
-                                        <strong>{image.fileName}</strong>
+                                        <strong>Photo {index+1}</strong>
                                         <span>Position {index + 1}</span>
                                     </div>
                                     <div className="showroom-media-actions">
@@ -452,6 +405,24 @@ export default function ShowroomCreate() {
                     )}
                 </div>
 
+                <section className="listing-editor-card"><span className="shopping-eyebrow">{formData.postType==='selling'?'Find it a new home':'Share your collection'}</span>
+                    <label>Title<input required maxLength={200} value={formData.title} onChange={e=>updateFormData({title:e.target.value})} placeholder={formData.postType==='selling'?'What are you selling?':'Give your post a title'}/></label>
+                    <label>Description<textarea rows={5} value={formData.description} onChange={e=>updateFormData({description:e.target.value})} placeholder="Describe the item, its condition, what is included and any flaws."/></label>
+                </section>
+                {formData.postType==='selling'&&<section className="listing-editor-card"><h2>Price and condition</h2><div className="listing-editor-row">
+                    <label>Stock quantity<input required type="text" inputMode="numeric" pattern="[0-9]+" value={formData.quantity} onChange={e=>updateFormData({quantity:e.target.value})}/><small>Identical units at the same price and condition. {isEditing?'Zero marks the item sold. Stock cannot be lower than units held for buyers.':'Use a positive whole number; default is 1.'}</small></label>
+                    <label>Price per unit ({formData.currency})<input required type="text" inputMode="decimal" value={formData.price} onChange={e=>updateFormData({price:clampMoney(e.target.value)})}/>{formData.price&&!/^(0|[1-9]\d*)(\.\d{1,2})?$/.test(formData.price)&&<span role="alert" className="field-required">Invalid number. Use no more than 2 digits after the decimal point.</span>}</label>
+                    {formData.currency!=='CAD'&&<label>Change legacy currency<select value={formData.currency} onChange={e=>updateFormData({currency:e.target.value,price:''})}><option>{formData.currency}</option><option>CAD</option></select><small>Enter a new CAD price; no currency conversion is automatic.</small></label>}<label>Condition<select required value={formData.condition} onChange={e=>updateFormData({condition:e.target.value})}><option value="">Choose condition</option>{['NEW','LIKE NEW','ONLY OPENED','USED','FOR PARTS'].map(v=><option key={v}>{v}</option>)}{formData.condition&&!['NEW','LIKE NEW','ONLY OPENED','USED','FOR PARTS'].includes(formData.condition)&&<option value={formData.condition}>{formData.condition}</option>}</select></label>
+                </div><h2>Delivery options</h2><div className="listing-delivery-options"><label><input type="checkbox" checked={formData.shippingSupported} onChange={e=>updateFormData({shippingSupported:e.target.checked})}/>Shipping allowed</label><label><input type="checkbox" checked={formData.pickupSupported} onChange={e=>updateFormData({pickupSupported:e.target.checked})}/>Local meetup allowed</label></div>
+                    <p>Choose either option or both. Buyers can request one shipping quote for items from the same seller.</p>
+                    <label>Listing location (optional)<input value={formData.location} onChange={e=>updateFormData({location:e.target.value})} placeholder="e.g. Vancouver"/></label>
+                    <details open={!!formData.postalCode||!sellerProfile?.postalCode}><summary>{sellerProfile?.postalCode&&!formData.postalCode?'Using your saved seller origin · change for this item':'Set this item’s origin'}</summary>
+                        <CanadaDestinationFields origin required={!sellerProfile?.postalCode||!!formData.postalCode||!!formData.province} value={{country:'CA',province:formData.province,postalCode:formData.postalCode}} onChange={value=>updateFormData({province:value.province,postalCode:value.postalCode})}/>
+                    </details><small>Your exact origin postal code is private. Buyers see the province and postal area.</small>
+                    {formData.shippingSupported&&(!isEditing||!wasShipping)&&!(payout?.accountLinked&&payout.state==='ready')&&<div className="shopping-warning"><strong>Finish payout setup before publishing</strong><p>Keep this listing form open while you complete Stripe verification and add your bank payout details.</p><Link className="shop-button secondary" to="/seller-setup" target="_blank" rel="noopener noreferrer">Open seller setup</Link><button type="button" className="shop-button quiet" disabled={payoutChecking} onClick={()=>void checkPayout()}>{payoutChecking?'Checking…':'Check payout setup again'}</button></div>}
+                    {!sellerProfile?.postalCode&&<p>Enter the origin above or <Link to="/seller-setup" target="_blank" rel="noopener noreferrer">complete basic seller settings</Link> for a reusable default. Refresh this page after saving settings.</p>}
+                </section>}
+                <section className="listing-editor-card"><label>Tags (optional)<input value={formData.tags} onChange={e=>updateFormData({tags:e.target.value})} placeholder="Separate tags with spaces or commas"/></label></section>
                 <div className="showroom-section">
                     <div className="showroom-section-header">
                         <h2>Linked Cars</h2>
@@ -497,8 +468,8 @@ export default function ShowroomCreate() {
                 </div>
 
                 <div className="showroom-actions">
-                    <CButton type="submit" loading={saving} disabled={uploadingImages}>
-                        {isEditing ? "Save Changes" : "Publish Post"}
+                    <CButton type="submit" loading={saving} disabled={uploadingImages || (formData.postType==='selling'&&formData.shippingSupported&&(!isEditing||!wasShipping)&&!(payout?.accountLinked&&payout.state==='ready'))}>
+                        {isEditing?"Save changes":sellingRoute?"Publish listing":"Publish showroom post"}
                     </CButton>
                 </div>
             </form>

@@ -1,0 +1,26 @@
+import {useState} from 'react';
+import {MarketplaceOrder,commerceError,updateOrderReturn} from '../api/commerceApi';
+export default function OrderReturns({order,onUpdated}:{order:MarketplaceOrder;onUpdated:(order:MarketplaceOrder)=>void}){
+ const value=order.ownerCheckout?.returnRequest,delivery=order.ownerCheckout?.fulfillment,seller=order.viewerRole==='selling';
+ const [note,setNote]=useState(''),[tracking,setTracking]=useState(''),[carrier,setCarrier]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState('');
+ const [confirm,setConfirm]=useState<'request'|'approve'|'decline'|'ship'|'receive'|null>(null);
+ if(!order.ownerCheckout?.paymentId||!delivery||!['shipped','received','picked_up','returned'].includes(delivery.state))return null;
+ const refunded=order.ownerCheckout.refund?.state==='succeeded';
+ const policy=order.ownerCheckout.returnPolicy,canRequest=policy?.eligible===true;
+ async function save(){if(busy||!confirm||(confirm==='request'&&!canRequest))return;setBusy(true);setError('');try{onUpdated(await updateOrderReturn(order.id,{requestId:crypto.randomUUID(),expectedRevision:value?.revision||0,action:confirm,note,...(confirm==='ship'?{carrier,trackingNumber:tracking.trim()}:{})}));setConfirm(null);}catch(e){setError(commerceError(e));}finally{setBusy(false);}}
+ const open=!!value&&!['declined','received'].includes(value.state);
+ return <section id="order-return" className="checkout-card" aria-label="Return request"><h2>Returns & payment release</h2>
+  <p>Returns can be requested within 30 days after confirmed delivery. Agree the return address with the seller in chat before sending anything back; this page does not buy a return label.</p>
+  <p>Buyer receipt confirmation records delivery. Bank payouts are currently handled separately through Stripe. Garajoy does not yet guarantee that a seller’s bank payout is held until delivery.</p>
+  {!value&&<p role="status">{policy?.expiresAt?`${canRequest?'Return requests open until':'Return window ended'} ${new Date(policy.expiresAt).toLocaleString()}.`:'Returns open after delivery is confirmed. If your parcel is missing or delayed, report an order concern instead.'} {!canRequest&&<a href="#order-safety">Report an order concern</a>}</p>}
+  {value&&<><p role="status">Return: {refunded?'refunded':value.state.replace(/_/g,' ')}</p><p>{value.reason}</p>{value.responseNote&&<p>Seller response: {value.responseNote}</p>}{value.trackingNumber&&<p>Return tracking: {value.trackingNumber}</p>}</>}
+  {open&&<p role="status">This return blocks Garajoy’s normal receipt confirmation and refund action until its status permits them. It does not guarantee the seller’s Stripe bank payout is frozen.</p>}
+  {!refunded&&(!value&&!seller&&canRequest||value?.state==='requested'&&seller)&&<label>Reason / response<textarea maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} disabled={busy}/></label>}
+  {!value&&!seller&&canRequest&&!order.ownerCheckout.refund&&<button className="shop-button secondary" disabled={busy||note.trim().length<10} onClick={()=>setConfirm('request')}>Request a return</button>}
+  {value?.state==='requested'&&seller&&<><button className="shop-button primary" disabled={busy} onClick={()=>setConfirm('approve')}>Approve return</button><button className="shop-button secondary" disabled={busy||note.trim().length<10} onClick={()=>setConfirm('decline')}>Decline with explanation</button></>}
+  {value?.state==='approved'&&!seller&&<><label>Return carrier<select value={carrier} onChange={e=>setCarrier(e.target.value)}><option value="">Choose carrier</option>{Object.entries({canada_post:'Canada Post',ups:'UPS',fedex:'FedEx',purolator:'Purolator',uniuni:'UniUni',dragonfly:'Dragonfly / Intelcom',other:'Other'}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label><label>Return tracking number<input maxLength={80} value={tracking} onChange={e=>setTracking(e.target.value)}/></label><button className="shop-button primary" disabled={busy||!carrier||!/^[A-Za-z0-9][A-Za-z0-9 -]{3,79}$/.test(tracking.trim())} onClick={()=>setConfirm('ship')}>Record return shipment</button></>}
+  {seller&&value&&['approved','in_transit'].includes(value.state)&&<button className="shop-button primary" disabled={busy} onClick={()=>setConfirm('receive')}>Confirm returned items received</button>}
+  {seller&&value?.state==='received'&&!refunded&&<p>The complete bundle is back. Use <strong>Refund full payment</strong> in the payment section to issue the refund. Inventory is released only after Stripe verifies it succeeded.</p>}
+  {confirm&&<div className="cancel-order-confirm"><p>{confirm==='receive'?'Confirm you have physically received every item in the returned bundle? This does not issue a refund.':confirm==='request'?'Send this return request to the seller? Discuss any problem and return address in this order’s chat.':confirm==='ship'?'Record this carrier and tracking as your return shipment?':`Confirm ${confirm==='approve'?'approval':'decline'} of this return request?`}</p><button className="shop-button primary" disabled={busy} onClick={save}>{busy?'Saving…':'Confirm return action'}</button><button className="shop-button quiet" disabled={busy} onClick={()=>setConfirm(null)}>Keep current state</button></div>}{error&&<p role="alert">{error}</p>}
+ </section>;
+}

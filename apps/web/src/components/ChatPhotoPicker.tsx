@@ -1,0 +1,13 @@
+import {useEffect,useRef,useState} from 'react';
+import {uploadChatPhoto} from '../api/userApi';
+export type DraftPhoto={id:string;preview:string};
+async function photoData(file:File):Promise<string>{
+ if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>20*1024*1024)throw new Error('Choose a JPEG, PNG or WebP photo smaller than 20 MB.');
+ const url=URL.createObjectURL(file);
+ try{const image=new Image();image.src=url;await image.decode();const scale=Math.min(1,1600/image.width,1600/image.height);const canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(image.width*scale));canvas.height=Math.max(1,Math.round(image.height*scale));canvas.getContext('2d')!.drawImage(image,0,0,canvas.width,canvas.height);return canvas.toDataURL('image/jpeg',.85);}finally{URL.revokeObjectURL(url);}
+}
+export default function ChatPhotoPicker({targetUserId,postId,orderId,bundle,value,onChange,onBusy,disabled}:{targetUserId:string;postId?:string;orderId?:string;bundle?:string;value:DraftPhoto[];onChange:(v:DraftPhoto[])=>void;onBusy:(v:boolean)=>void;disabled:boolean}){
+ const [error,setError]=useState(''),[busy,setBusy]=useState(false);const alive=useRef(true);useEffect(()=>{alive.current=true;return()=>{alive.current=false;};},[]);
+ async function choose(files:File[]){if(busy||disabled)return;if(value.length+files.length>4){setError('Send up to four photos per message.');return;}setBusy(true);onBusy(true);setError('');let next=[...value];try{for(const file of files){const preview=await photoData(file);const uploaded=await uploadChatPhoto({requestKey:crypto.randomUUID(),targetUserId,postId,orderId,bundlePostIds:bundle?.split(',').filter(Boolean),data:preview.split(',')[1]});if(!alive.current)return;next=[...next,{id:uploaded.id,preview}];onChange(next);}}catch(e:any){if(alive.current)setError(e?.response?.data?.detail||e.message||'Photo could not be uploaded.');}finally{if(alive.current){setBusy(false);onBusy(false);}}}
+ return <div className="chat-photo-picker"><label className="shop-button secondary">{busy?'Uploading photo…':'Add photos'}<input aria-label="Add chat photos" type="file" multiple accept="image/jpeg,image/png,image/webp" disabled={disabled||busy||value.length>=4} onChange={e=>{const files=Array.from(e.target.files||[]);e.target.value='';void choose(files);}}/></label><small>Photos are kept for 90 days. Keep your own copies if needed.</small>{error&&<p role="alert">{error}</p>}<div className="chat-draft-photos">{value.map(photo=><div key={photo.id}><img src={photo.preview} alt="Photo ready to send"/><button type="button" disabled={busy||disabled} onClick={()=>onChange(value.filter(x=>x.id!==photo.id))}>Remove photo</button></div>)}</div></div>;
+}

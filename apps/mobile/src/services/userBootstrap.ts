@@ -1,18 +1,11 @@
 import { apiConfig } from "../config/api";
+import { apiJson } from "./apiClient";
 
 export async function bootstrapCurrentUser(idToken: string) {
-  const response = await fetch(`${apiConfig.userApiBaseUrl}/users`, {
+  return apiJson<unknown>(`${apiConfig.userApiBaseUrl}/users`, {
+    auth: "provided",
+    tokenOverride: idToken,
+    fallbackMessage: "Failed to create or load current user.",
     method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      Authorization: `Bearer ${idToken}`,
-    },
   });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    throw new Error(detail || "Failed to create or load current user.");
-  }
-
-  return response.json();
 }

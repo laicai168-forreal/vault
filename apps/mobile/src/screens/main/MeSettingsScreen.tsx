@@ -6,6 +6,7 @@ import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Linking,
   Modal,
   Platform,
   Pressable,
@@ -22,6 +23,7 @@ import {
   fetchMobileCurrentUserProfile,
   updateMobileCurrentUserProfile,
 } from "../../services/userProfile";
+import { registerMobilePush } from "../../services/pushNotifications";
 import { LOCATION_COUNTRIES, type LocationCountryCode } from "./settingsLocationData";
 import { colors } from "../../theme/colors";
 import { MobileUserProfile } from "../../types/user";
@@ -37,6 +39,8 @@ function getInitial(value?: string | null) {
 }
 
 export function MeSettingsScreen({ onBack, onLogout }: MeSettingsScreenProps) {
+  const [pushStatus, setPushStatus] = useState("Enable alerts for new chats and delivery quotes on this phone.");
+  const [pushBusy, setPushBusy] = useState(false);
   const [profile, setProfile] = useState<MobileUserProfile | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [bio, setBio] = useState("");
@@ -377,11 +381,19 @@ export function MeSettingsScreen({ onBack, onLogout }: MeSettingsScreenProps) {
 
         <View style={styles.sectionCard}>
           <Text style={styles.sectionTitle}>Notifications</Text>
+          <Text style={styles.switchHint}>{pushStatus}</Text>
+          <Pressable style={[styles.saveButton, pushBusy && styles.buttonDisabled]} disabled={pushBusy} onPress={async () => {
+            setPushBusy(true);
+            try { setPushStatus(await registerMobilePush()); }
+            catch (error: any) { setPushStatus(error?.message || "Could not enable notifications. Try again."); }
+            finally { setPushBusy(false); }
+          }}><Text style={styles.saveButtonText}>{pushBusy ? "Enabling…" : "Enable device notifications"}</Text></Pressable>
+          <Pressable onPress={() => void Linking.openSettings()}><Text style={styles.switchTitle}>Open phone notification settings</Text></Pressable>
           <View style={styles.switchRow}>
             <View style={styles.switchCopy}>
               <Text style={styles.switchTitle}>Mute Notifications</Text>
               <Text style={styles.switchHint}>
-                Silence message interruptions while keeping your inbox available.
+                Silence chat and quote notifications after saving. Your inbox stays available.
               </Text>
             </View>
             <Switch

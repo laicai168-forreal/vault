@@ -1,28 +1,41 @@
 .search-input-container {
     position: relative;
 
+    form {
+        position: relative;
+        display: flex;
+        align-items: center;
+        margin: 0;
+    }
+
     .search-input-input {
+        display: block;
+        box-sizing: border-box;
         height: 2.4rem;
         border-radius: 1.3rem;
         padding-left: 1.3rem;
-        padding-right: 2.4rem;
+        padding-right: 2.8rem;
         border: 2px solid var(--color-iron);
         font-size: 0.9rem;
     }
 
     .search-input-button {
         position: absolute;
-        right: 0.3rem;
-        top: 0.3rem;
-        height: 2.2rem;
-        width: 2.2rem;
-        border-radius: 1.2rem;
+        right: 0.2rem;
+        top: 50%;
+        transform: translateY(-50%);
+        height: 2rem;
+        width: 2rem;
+        padding: 0;
+        border-radius: 50%;
         border: none;
         background-color: var(--color-primary);
         color: #fff;
         display: flex;
         align-items: center;
         justify-content: center;
+
+        svg { display: block; }
 
         &:hover {
             cursor: pointer;

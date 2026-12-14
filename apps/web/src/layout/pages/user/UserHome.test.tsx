@@ -1,0 +1,23 @@
+import { render, screen, within } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { configureStore } from '@reduxjs/toolkit';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import UserHome from './UserHome';
+import { listShowroomPosts } from '../../../api/showroomApi';
+import { getPublicUserProfile } from '../../../api/userApi';
+jest.mock('../../../api/showroomApi', () => ({ listShowroomPosts: jest.fn() }));
+jest.mock('../../../api/userApi', () => ({ getPublicUserProfile: jest.fn() }));
+jest.mock('../../../hooks/useAuthAction', () => ({ useAuthAction: (action: unknown) => action }));
+test('seller profile leads with scoped selling items and preserves collections below', async () => {
+    (getPublicUserProfile as jest.Mock).mockResolvedValue({user:{id:'seller',username:'Rolling'},stats:{},collections:{items:[]}});
+    (listShowroomPosts as jest.Mock).mockImplementation(({postType}) => Promise.resolve({items:postType === 'selling' ? [{id:'item',title:'Mini GT Porsche',post_type:'selling',images:[],selling_details:{price:35,currency:'CAD',sellingStatus:'pending'}}] : []}));
+    const store = configureStore({reducer:{user:()=>({currentUser:null})}});
+    render(<Provider store={store}><MemoryRouter initialEntries={['/users/seller']}><Routes><Route path="/users/:userId" element={<UserHome/>}/></Routes></MemoryRouter></Provider>);
+    const storefront = screen.getByRole('region', {name:'Seller items'});
+    expect(await within(storefront).findByRole('link', {name:/Mini GT Porsche/})).toHaveAttribute('href','/marketplace/item');
+    expect(within(storefront).getByText('CAD 35.00')).toBeInTheDocument();
+    expect(within(storefront).getByText('Pending · held for a buyer')).toBeInTheDocument();
+    expect(listShowroomPosts).toHaveBeenCalledWith({userId:'seller',postType:'selling',limit:12,offset:0});
+    expect(screen.getAllByRole('heading', {level:2}).map(node=>node.textContent)).toEqual(['Items for sale','Collections','Posts','Reviews']);
+    expect(screen.getByRole('button',{name:'View All Collection'})).toBeInTheDocument();
+});

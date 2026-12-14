@@ -112,7 +112,7 @@ const HotWheelsCrawlHelper = () => {
                 override: overrideExisting,
             };
 
-            runHotWheelsTask(body).catch((err) => console.log(err));
+            await runHotWheelsTask(body);
             await pollLogs(jobId);
         } catch (submitError) {
             const message = submitError instanceof Error ? submitError.message : String(submitError);

@@ -23,8 +23,13 @@ export type MobileShowroomPost = {
     location?: string | null;
     shippingSupported?: boolean;
     shipping_supported?: boolean;
-    sellingStatus?: "available" | "pending" | "sold" | null;
-    selling_status?: "available" | "pending" | "sold" | null;
+    pickup_supported?: boolean;
+    pickupSupported?: boolean;
+    postal_code?: string | null;
+    postalCode?: string | null;
+    province?: string | null;
+    sellingStatus?: "available" | "pending" | "sold" | "unavailable" | null;
+    selling_status?: "available" | "pending" | "sold" | "unavailable" | null;
   } | null;
   images: Array<{
     imageUrl: string;
@@ -75,6 +80,9 @@ export type MobileCreateShowroomPostPayload = {
     condition?: string | null;
     location?: string | null;
     shippingSupported?: boolean;
+    pickupSupported?: boolean;
+    postalCode?: string;
+    province?: string;
   } | null;
 };
 

@@ -5,7 +5,7 @@ import { colors } from "../../theme/colors";
 export function LaunchScreen() {
   return (
     <View style={styles.container}>
-      <Text style={styles.title}>Malo</Text>
+      <Text style={styles.title}>Garajoy</Text>
       <Text style={styles.copy}>Checking your session...</Text>
       <ActivityIndicator color="#ffffff" style={styles.loader} />
     </View>

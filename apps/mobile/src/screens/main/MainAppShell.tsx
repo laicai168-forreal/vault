@@ -1,6 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ReactNode, useCallback, useEffect, useState } from "react";
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ReactNode, useCallback, useEffect, useRef, useState } from "react";
+import {
+  Alert,
+  AppState,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 
 import {
   addCarToCollection,
@@ -8,7 +16,13 @@ import {
   likeCar,
   removeCarFromCollection,
 } from "../../services/collectionActions";
-import { createMobileMessageSocketTicket, fetchMobileConversations } from "../../services/messages";
+import {
+  createMobileMessageSocketTicket,
+  fetchMobileConversations,
+} from "../../services/messages";
+import * as Notifications from "expo-notifications";
+import { pushDestination, registerMobilePush, setActivePushConversation } from "../../services/pushNotifications";
+import { SessionExpiredError } from "../../services/sessionManager";
 import { colors } from "../../theme/colors";
 import { BrandsScreen } from "./BrandsScreen";
 import { CarDetailScreen } from "./CarDetailScreen";
@@ -26,9 +40,13 @@ import { MePostsScreen } from "./MePostsScreen";
 import { MeOrderHistoryScreen } from "./MeOrderHistoryScreen";
 import { MeReviewsScreen } from "./MeReviewsScreen";
 import { MeSettingsScreen } from "./MeSettingsScreen";
-import { MobileDirectConversationListItem, MobileMessageRealtimeEvent } from "../../types/user";
+import {
+  MobileDirectConversationListItem,
+  MobileMessageRealtimeEvent,
+} from "../../types/user";
 import { ShowroomScreen } from "./ShowroomScreen";
 import { AddPostScreen } from "./AddPostScreen";
+import { SellPostScreen } from "./SellPostScreen";
 import { ShowroomDetailScreen } from "./ShowroomDetailScreen";
 import { PublicProfileScreen } from "./PublicProfileScreen";
 
@@ -77,7 +95,7 @@ const mainTabs: Array<{
   },
   {
     key: "add-post",
-    label: "Add Post",
+    label: "Sell",
     icon: () => (
       <View style={styles.centerTabIcon}>
         <Ionicons name="add" size={28} color={colors.primary} />
@@ -124,23 +142,44 @@ export function MainAppShell({
 }: MainAppShellProps) {
   const [showroomMode, setShowroomMode] = useState<ShowroomMode>("showroom");
   const [showroomTagKey, setShowroomTagKey] = useState("");
-  const [showroomCarFilter, setShowroomCarFilter] = useState<{ id: string; label: string } | null>(null);
+  const [showroomCarFilter, setShowroomCarFilter] = useState<{
+    id: string;
+    label: string;
+  } | null>(null);
   const [carsView, setCarsView] = useState<
-    "list" | "brands" | "detail" | "suggestions" | "create-suggestion" | "correct-suggestion" | "edit-suggestion"
+    | "list"
+    | "brands"
+    | "detail"
+    | "suggestions"
+    | "create-suggestion"
+    | "correct-suggestion"
+    | "edit-suggestion"
   >("list");
   const [selectedCarId, setSelectedCarId] = useState<string | null>(null);
   const [selectedBrandId, setSelectedBrandId] = useState("");
-  const [selectedSuggestionId, setSelectedSuggestionId] = useState<string | null>(null);
+  const [selectedSuggestionId, setSelectedSuggestionId] = useState<
+    string | null
+  >(null);
   const [messagesView, setMessagesView] = useState<"inbox" | "thread">("inbox");
   const [selectedConversationItem, setSelectedConversationItem] =
     useState<MobileDirectConversationListItem | null>(null);
   const [messagesUnreadCount, setMessagesUnreadCount] = useState(0);
   const [messagesRealtimeEvent, setMessagesRealtimeEvent] =
     useState<MobileMessageRealtimeEvent | null>(null);
-  const [showroomView, setShowroomView] = useState<"feed" | "detail" | "profile">("feed");
-  const [selectedShowroomPostId, setSelectedShowroomPostId] = useState<string | null>(null);
-  const [selectedShowroomProfileUserId, setSelectedShowroomProfileUserId] = useState<string | null>(null);
-  const [editingShowroomPostId, setEditingShowroomPostId] = useState<string | null>(null);
+  const [showroomView, setShowroomView] = useState<
+    "feed" | "detail" | "profile"
+  >("feed");
+  const [selectedShowroomPostId, setSelectedShowroomPostId] = useState<
+    string | null
+  >(null);
+  const [selectedShowroomProfileUserId, setSelectedShowroomProfileUserId] =
+    useState<string | null>(null);
+  const [composerKind, setComposerKind] = useState<"selling" | "display_only">(
+    "selling",
+  );
+  const [editingShowroomPostId, setEditingShowroomPostId] = useState<
+    string | null
+  >(null);
   const [meView, setMeView] = useState<
     | "home"
     | "collections"
@@ -157,12 +196,59 @@ export function MainAppShell({
     | "review-post-detail"
     | "settings"
   >("home");
-  const [selectedMeProfileUserId, setSelectedMeProfileUserId] = useState<string | null>(null);
-  const [selectedCollectionCarId, setSelectedCollectionCarId] = useState<string | null>(null);
-  const [meConnectionsSource, setMeConnectionsSource] = useState<"followers" | "following">("followers");
+  const [selectedMeProfileUserId, setSelectedMeProfileUserId] = useState<
+    string | null
+  >(null);
+  const [selectedCollectionCarId, setSelectedCollectionCarId] = useState<
+    string | null
+  >(null);
+  const [meConnectionsSource, setMeConnectionsSource] = useState<
+    "followers" | "following"
+  >("followers");
   const [carStateOverrides, setCarStateOverrides] = useState<
     Record<string, CarStateOverride>
   >({});
+
+  const lastPush = useRef<string | null>(null);
+  useEffect(() => {
+    let mounted = true;
+    const openPush = async (response: Notifications.NotificationResponse) => {
+      const target = pushDestination(response.notification.request.content.data);
+      if (!target || lastPush.current === target.notificationId) return;
+      try {
+        const inbox = await fetchMobileConversations();
+        if (!mounted) return;
+        const item = inbox.items.find(row => row.conversationId === target.conversationId);
+        // Resolve against the signed-in user's inbox, never trust a notification as authorization.
+        if (!item) return;
+        lastPush.current = target.notificationId;
+        setSelectedConversationItem(item);
+        setMessagesView("thread");
+        onChangeTab("messages");
+        await Notifications.clearLastNotificationResponseAsync();
+      } catch { /* Keep the notification available to retry after a network failure. */ }
+    };
+    void registerMobilePush().catch(() => {});
+    void Notifications.getLastNotificationResponseAsync().then(response => {
+      if (response && mounted) void openPush(response);
+    });
+    const responseListener = Notifications.addNotificationResponseReceivedListener(response => void openPush(response));
+    const tokenListener = Notifications.addPushTokenListener(() => { void registerMobilePush(false).catch(() => {}); });
+    const foreground = AppState.addEventListener("change", state => {
+      if (state === "active") void registerMobilePush(false).catch(() => {});
+    });
+    return () => { mounted = false; responseListener.remove(); tokenListener.remove(); foreground.remove(); };
+  }, [onChangeTab]);
+
+  useEffect(() => {
+    const viewingThread = (activeTab === "messages" && messagesView === "thread") || (activeTab === "me" && meView === "order-thread");
+    setActivePushConversation(viewingThread ? selectedConversationItem?.conversationId || null : null);
+    return () => setActivePushConversation(null);
+  }, [activeTab, messagesView, meView, selectedConversationItem?.conversationId]);
+
+  useEffect(() => {
+    void Notifications.setBadgeCountAsync(messagesUnreadCount).catch(() => {});
+  }, [messagesUnreadCount]);
 
   const refreshMessagesUnreadCount = useCallback(async () => {
     try {
@@ -183,7 +269,9 @@ export function MainAppShell({
         const ticket = await createMobileMessageSocketTicket();
         if (cancelled) return;
 
-        socket = new WebSocket(`${ticket.websocketUrl}?ticket=${encodeURIComponent(ticket.ticket)}`);
+        socket = new WebSocket(
+          `${ticket.websocketUrl}?ticket=${encodeURIComponent(ticket.ticket)}`,
+        );
 
         socket.onmessage = (event) => {
           try {
@@ -214,8 +302,9 @@ export function MainAppShell({
             // no-op
           }
         };
-      } catch {
+      } catch (error) {
         if (cancelled) return;
+        if (error instanceof SessionExpiredError) return;
         reconnectTimer = setTimeout(() => {
           void openSocket();
         }, 5000);
@@ -238,7 +327,10 @@ export function MainAppShell({
     };
   }, [refreshMessagesUnreadCount]);
 
-  const updateCarOverride = (carId: string, patch: Partial<CarStateOverride>) => {
+  const updateCarOverride = (
+    carId: string,
+    patch: Partial<CarStateOverride>,
+  ) => {
     setCarStateOverrides((current) => ({
       ...current,
       [carId]: {
@@ -263,7 +355,7 @@ export function MainAppShell({
       updateCarOverride(carId, { own: currentOwn, loadingOwn: false });
       Alert.alert(
         "Collection Update Failed",
-        error?.message || "We could not update your collection right now."
+        error?.message || "We could not update your collection right now.",
       );
     }
   };
@@ -283,7 +375,7 @@ export function MainAppShell({
       updateCarOverride(carId, { liked: currentLiked, loadingLiked: false });
       Alert.alert(
         "Like Update Failed",
-        error?.message || "We could not update your like right now."
+        error?.message || "We could not update your like right now.",
       );
     }
   };
@@ -297,7 +389,9 @@ export function MainAppShell({
             setSelectedCarId(carId);
             setCarsView("correct-suggestion");
           }}
-          stateOverride={selectedCarId ? carStateOverrides[selectedCarId] : undefined}
+          stateOverride={
+            selectedCarId ? carStateOverrides[selectedCarId] : undefined
+          }
           onToggleOwn={handleToggleOwn}
           onToggleLiked={handleToggleLiked}
           onBack={() => {
@@ -402,7 +496,8 @@ export function MainAppShell({
       return (
         <ShowroomDetailScreen
           postId={selectedShowroomPostId}
-          onEditPost={(postId) => {
+          onEditPost={(postId, postType) => {
+            setComposerKind(postType);
             setEditingShowroomPostId(postId);
             onChangeTab("add-post");
           }}
@@ -480,6 +575,13 @@ export function MainAppShell({
 
     return (
       <ShowroomScreen
+        onCreate={() => {
+          setComposerKind(
+            showroomMode === "marketplace" ? "selling" : "display_only",
+          );
+          setEditingShowroomPostId(null);
+          onChangeTab("add-post");
+        }}
         mode={showroomMode}
         onChangeMode={setShowroomMode}
         tagKey={showroomTagKey}
@@ -498,25 +600,29 @@ export function MainAppShell({
     );
   };
 
-  const renderAddPostScreen = () => (
-    <AddPostScreen
-      postId={editingShowroomPostId}
-      onBack={
-        editingShowroomPostId
-          ? () => {
-              setEditingShowroomPostId(null);
-              onChangeTab("showroom");
-            }
-          : undefined
-      }
-      onSubmitted={(post) => {
-        setSelectedShowroomPostId(post.id);
-        setEditingShowroomPostId(null);
-        setShowroomView("detail");
-        onChangeTab("showroom");
-      }}
-    />
-  );
+  const renderAddPostScreen = () => {
+    const Composer =
+      composerKind === "selling" ? SellPostScreen : AddPostScreen;
+    return (
+      <Composer
+        postId={editingShowroomPostId}
+        onBack={
+          editingShowroomPostId
+            ? () => {
+                setEditingShowroomPostId(null);
+                onChangeTab("showroom");
+              }
+            : undefined
+        }
+        onSubmitted={(post) => {
+          setSelectedShowroomPostId(post.id);
+          setEditingShowroomPostId(null);
+          setShowroomView("detail");
+          onChangeTab("showroom");
+        }}
+      />
+    );
+  };
 
   const renderMessagesScreen = () => {
     if (messagesView === "thread" && selectedConversationItem) {
@@ -525,14 +631,16 @@ export function MainAppShell({
           conversationItem={selectedConversationItem}
           realtimeEvent={messagesRealtimeEvent}
           onUnreadCleared={(clearedCount) => {
-            setMessagesUnreadCount((current) => Math.max(0, current - clearedCount));
+            setMessagesUnreadCount((current) =>
+              Math.max(0, current - clearedCount),
+            );
             setSelectedConversationItem((current) =>
               current
                 ? {
                     ...current,
                     unreadCount: 0,
                   }
-                : current
+                : current,
             );
           }}
           onBack={() => {
@@ -544,18 +652,18 @@ export function MainAppShell({
     }
 
     return (
-        <MessagesInboxScreen
-          realtimeEvent={messagesRealtimeEvent}
-          onUnreadCountChange={setMessagesUnreadCount}
-          onOpenConversation={(item) => {
-            setSelectedConversationItem(item);
-            setMessagesView("thread");
-          }}
-        />
+      <MessagesInboxScreen
+        realtimeEvent={messagesRealtimeEvent}
+        onUnreadCountChange={setMessagesUnreadCount}
+        onOpenConversation={(item) => {
+          setSelectedConversationItem(item);
+          setMessagesView("thread");
+        }}
+      />
     );
   };
 
-  const renderMeScreen = () => (
+  const renderMeScreen = () =>
     meView === "collections" ? (
       <MeCollectionsScreen
         onBack={() => setMeView("home")}
@@ -615,6 +723,11 @@ export function MainAppShell({
       />
     ) : meView === "posts" ? (
       <MePostsScreen
+        onCreate={() => {
+          setComposerKind("selling");
+          setEditingShowroomPostId(null);
+          onChangeTab("add-post");
+        }}
         onBack={() => setMeView("home")}
         onOpenPost={(postId) => {
           setSelectedShowroomPostId(postId);
@@ -624,7 +737,8 @@ export function MainAppShell({
     ) : meView === "post-detail" && selectedShowroomPostId ? (
       <ShowroomDetailScreen
         postId={selectedShowroomPostId}
-        onEditPost={(postId) => {
+        onEditPost={(postId, postType) => {
+          setComposerKind(postType);
           setEditingShowroomPostId(postId);
           onChangeTab("add-post");
         }}
@@ -646,14 +760,16 @@ export function MainAppShell({
         conversationItem={selectedConversationItem}
         realtimeEvent={messagesRealtimeEvent}
         onUnreadCleared={(clearedCount) => {
-          setMessagesUnreadCount((current) => Math.max(0, current - clearedCount));
+          setMessagesUnreadCount((current) =>
+            Math.max(0, current - clearedCount),
+          );
           setSelectedConversationItem((current) =>
             current
               ? {
                   ...current,
                   unreadCount: 0,
                 }
-              : current
+              : current,
           );
         }}
         onBack={() => {
@@ -672,7 +788,8 @@ export function MainAppShell({
     ) : meView === "review-post-detail" && selectedShowroomPostId ? (
       <ShowroomDetailScreen
         postId={selectedShowroomPostId}
-        onEditPost={(postId) => {
+        onEditPost={(postId, postType) => {
+          setComposerKind(postType);
           setEditingShowroomPostId(postId);
           onChangeTab("add-post");
         }}
@@ -682,10 +799,7 @@ export function MainAppShell({
         }}
       />
     ) : meView === "settings" ? (
-      <MeSettingsScreen
-        onBack={() => setMeView("home")}
-        onLogout={onLogout}
-      />
+      <MeSettingsScreen onBack={() => setMeView("home")} onLogout={onLogout} />
     ) : (
       <MeHomeScreen
         onLogout={onLogout}
@@ -698,8 +812,7 @@ export function MainAppShell({
         onOpenReviews={() => setMeView("reviews")}
         onOpenSettings={() => setMeView("settings")}
       />
-    )
-  );
+    );
 
   const renderContent = () => {
     switch (activeTab) {
@@ -732,39 +845,43 @@ export function MainAppShell({
 
       {!(activeTab === "messages" && messagesView === "thread") &&
         !(activeTab === "me" && meView === "order-thread") && (
-        <View style={styles.tabBarWrap}>
-          <View style={styles.tabBar}>
-            {mainTabs.map((tab) => {
-              const active = activeTab === tab.key;
-              const center = tab.key === "add-post";
+          <View style={styles.tabBarWrap}>
+            <View style={styles.tabBar}>
+              {mainTabs.map((tab) => {
+                const active = activeTab === tab.key;
+                const center = tab.key === "add-post";
 
-              return (
-                <Pressable
-                  key={tab.key}
-                  style={[styles.tabButton, center && styles.centerTabButton]}
-                  onPress={() => {
-                    if (tab.key === "add-post") {
-                      setEditingShowroomPostId(null);
-                    }
-                    onChangeTab(tab.key);
-                  }}
-                >
-                  {tab.icon(active, tab.key === "messages" ? messagesUnreadCount : 0)}
-                  <Text
-                    style={[
-                      styles.tabLabel,
-                      active && styles.tabLabelActive,
-                      center && styles.centerTabLabel,
-                    ]}
+                return (
+                  <Pressable
+                    key={tab.key}
+                    style={[styles.tabButton, center && styles.centerTabButton]}
+                    onPress={() => {
+                      if (tab.key === "add-post") {
+                        setComposerKind("selling");
+                        setEditingShowroomPostId(null);
+                      }
+                      onChangeTab(tab.key);
+                    }}
                   >
-                    {tab.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+                    {tab.icon(
+                      active,
+                      tab.key === "messages" ? messagesUnreadCount : 0,
+                    )}
+                    <Text
+                      style={[
+                        styles.tabLabel,
+                        active && styles.tabLabelActive,
+                        center && styles.centerTabLabel,
+                      ]}
+                    >
+                      {tab.label}
+                    </Text>
+                  </Pressable>
+                );
+              })}
+            </View>
           </View>
-        </View>
-      )}
+        )}
     </View>
   );
 }

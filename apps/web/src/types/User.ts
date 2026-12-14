@@ -113,6 +113,8 @@ export type FollowStatus = {
 };
 
 export type DirectMessageItem = {
+    images?:Array<{id:string;url?:string;expired:boolean;expiresAt?:string|null}>;
+    systemKind?: string | null;
     id: string;
     senderId: string;
     text: string;
@@ -134,6 +136,7 @@ export type DirectConversationResponse = {
     hasConversation: boolean;
     unreadCount: number;
     showroomContext?: {
+        orderId?:string|null; bundleItems?:Array<{postId:string;title:string;imageUrl?:string|null;priceCents:number;currency?:string}>;
         postId?: string | null;
         title?: string | null;
         imageUrl?: string | null;
@@ -206,6 +209,7 @@ export type DirectConversationListItem = {
     blockedBy: boolean;
     canSendMedia: boolean;
     showroomContext?: {
+        orderId?:string|null; bundleItems?:Array<{postId:string;title:string;imageUrl?:string|null;priceCents:number;currency?:string}>;
         postId?: string | null;
         title?: string | null;
         imageUrl?: string | null;
@@ -253,6 +257,7 @@ export type OrderHistoryItem = {
         bio?: string | null;
     };
     showroomContext: {
+        orderId?:string|null; bundleItems?:Array<{postId:string;title:string;imageUrl?:string|null;priceCents:number;currency?:string}>;
         postId?: string | null;
         title?: string | null;
         imageUrl?: string | null;

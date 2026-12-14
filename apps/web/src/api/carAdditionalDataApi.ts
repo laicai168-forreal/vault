@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { applyAuthInterceptors } from './applyAuthInterceptors';
 import { apiConfig } from './config';
 
 const api = axios.create({
@@ -7,6 +8,7 @@ const api = axios.create({
         'Content-Type': 'application/json',
     },
 });
+applyAuthInterceptors(api);
 
 export type AdditionalDataHelperParams = {
     limit?: number;

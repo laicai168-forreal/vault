@@ -1,146 +1,108 @@
+import {listingLocation} from '../../../shopping/listingLocation';
 import "./Showroom.scss";
 import "../../../styles/ListingGrid.scss";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { useSelector } from "react-redux";
-import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 
-import { listShowroomFeed, listShowroomPosts } from "../../../api/showroomApi";
+import { listSavedSellingPosts, listShowroomFeed, listShowroomPosts } from "../../../api/showroomApi";
+import QuickCartButton from "../../../shopping/QuickCartButton";
+import SaveItemButton from "../../../shopping/SaveItemButton";
 import defaultAvatar from "../../../assets/images/default-avatar.jpg";
 import defaultItemImage from "../../../assets/images/default_item_image.jpg";
 import CButton from "../../../components/common/CButton";
 import CContainer from "../../../components/common/CContainer";
 import CImage from "../../../components/common/CImage";
 import CInfoBlock from "../../../components/common/CInfoBlock";
-import CInput from "../../../components/common/CInput";
 import { RootState } from "../../../store/store";
 import { ShowroomPost } from "../../../types/Showroom";
 
-type MarketplaceFormState = {
-    keyword: string;
-    sellerQuery: string;
-    minPrice: string;
-    maxPrice: string;
-    sellingStatus: "" | "available" | "pending" | "sold";
-    shippingSupported: boolean;
-};
-
 export default function Marketplace() {
-    const navigate = useNavigate();
     const isAuthenticated = useSelector((state: RootState) => state.auth.isAuthenticated);
     const [searchParams, setSearchParams] = useSearchParams();
+    const currentUserId = useSelector((state: RootState) => state.user.currentUser?.id);
+    const [savedIds, setSavedIds] = useState<string[]>([]);
+    const [savedLoading, setSavedLoading] = useState(false);
+    const [saveError, setSaveError] = useState('');
     const [posts, setPosts] = useState<ShowroomPost[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [formState, setFormState] = useState<MarketplaceFormState>({
-        keyword: searchParams.get("keyword") || "",
-        sellerQuery: searchParams.get("sellerQuery") || "",
-        minPrice: searchParams.get("minPrice") || "",
-        maxPrice: searchParams.get("maxPrice") || "",
-        sellingStatus: (searchParams.get("sellingStatus") as MarketplaceFormState["sellingStatus"]) || "available",
-        shippingSupported: searchParams.get("shippingSupported") === "true",
-    });
+    const shippingOnly = searchParams.get("shippingSupported") === "true";
+    const statusParam = searchParams.get("sellingStatus");
+    const sellingStatus = statusParam === "available" || statusParam === "pending" ? statusParam : undefined;
+
+    // Retire old filters so saved URLs cannot leave invisible restrictions active.
+    useEffect(() => {
+        const next = new URLSearchParams(searchParams);
+        ["sellerQuery", "minPrice", "maxPrice"].forEach((key) => next.delete(key));
+        if (statusParam && statusParam !== "available" && statusParam !== "pending") next.delete("sellingStatus");
+        if (next.toString() !== searchParams.toString()) setSearchParams(next, { replace: true });
+    }, [searchParams, setSearchParams, statusParam]);
+
+    const updateFilter = (key: "shippingSupported" | "sellingStatus", value: string) => {
+        const next = new URLSearchParams(searchParams);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        setSearchParams(next);
+    };
 
     const tagKey = (searchParams.get("tag") || "").trim();
     const carId = (searchParams.get("carId") || "").trim();
     const carLabel = (searchParams.get("carLabel") || "").trim();
 
     useEffect(() => {
+        let active = true;
         setLoading(true);
         setError(null);
 
-        const request = isAuthenticated
+        const request = isAuthenticated && !searchParams.get("sellerId")
             ? listShowroomFeed("recent", {
                 limit: 24,
                 offset: 0,
                 postType: "selling",
                 keyword: searchParams.get("keyword") || undefined,
-                sellerQuery: searchParams.get("sellerQuery") || undefined,
-                minPrice: searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : undefined,
-                maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined,
-                shippingSupported: searchParams.get("shippingSupported") === "true" ? true : undefined,
-                sellingStatus: (searchParams.get("sellingStatus") as "available" | "pending" | "sold" | null) || "available",
+                shippingSupported: shippingOnly ? true : undefined,
+                sellingStatus,
                 tagKey: tagKey || undefined,
                 carId: carId || undefined,
             })
             : listShowroomPosts({
+                userId: searchParams.get("sellerId") || undefined,
                 limit: 24,
                 offset: 0,
                 postType: "selling",
                 keyword: searchParams.get("keyword") || undefined,
-                sellerQuery: searchParams.get("sellerQuery") || undefined,
-                minPrice: searchParams.get("minPrice") ? Number(searchParams.get("minPrice")) : undefined,
-                maxPrice: searchParams.get("maxPrice") ? Number(searchParams.get("maxPrice")) : undefined,
-                shippingSupported: searchParams.get("shippingSupported") === "true" ? true : undefined,
-                sellingStatus: (searchParams.get("sellingStatus") as "available" | "pending" | "sold" | null) || "available",
+                shippingSupported: shippingOnly ? true : undefined,
+                sellingStatus,
                 tagKey: tagKey || undefined,
                 carId: carId || undefined,
             });
 
         request
             .then((response) => {
-                setPosts(response.items || []);
+                if (active) setPosts(response.items || []);
             })
             .catch((loadError: any) => {
-                setError(loadError?.response?.data?.detail || loadError?.message || "Failed to load marketplace posts.");
+                if (active) setError(loadError?.response?.data?.detail || loadError?.message || "Failed to load marketplace posts.");
             })
-            .finally(() => setLoading(false));
-    }, [carId, isAuthenticated, searchParams, tagKey]);
+            .finally(() => { if (active) setLoading(false); });
 
-    const handleFieldChange = (next: Record<string, string> | string) => {
-        if (typeof next === "string") {
-            return;
-        }
-        setFormState((current) => ({
-            ...current,
-            ...next,
-        }));
-    };
+        return () => { active = false; };
+    }, [carId, isAuthenticated, searchParams, sellingStatus, shippingOnly, tagKey]);
 
-    const handleSubmit = (event: FormEvent) => {
-        event.preventDefault();
-        const next = new URLSearchParams(searchParams);
-
-        if (formState.keyword.trim()) next.set("keyword", formState.keyword.trim());
-        else next.delete("keyword");
-
-        if (formState.sellerQuery.trim()) next.set("sellerQuery", formState.sellerQuery.trim());
-        else next.delete("sellerQuery");
-
-        if (formState.minPrice.trim()) next.set("minPrice", formState.minPrice.trim());
-        else next.delete("minPrice");
-
-        if (formState.maxPrice.trim()) next.set("maxPrice", formState.maxPrice.trim());
-        else next.delete("maxPrice");
-
-        if (formState.sellingStatus) next.set("sellingStatus", formState.sellingStatus);
-        else next.delete("sellingStatus");
-
-        if (formState.shippingSupported) next.set("shippingSupported", "true");
-        else next.delete("shippingSupported");
-
-        setSearchParams(next);
-    };
-
-    const handleReset = () => {
-        setFormState({
-            keyword: "",
-            sellerQuery: "",
-            minPrice: "",
-            maxPrice: "",
-            sellingStatus: "available",
-            shippingSupported: false,
-        });
-
-        const next = new URLSearchParams(searchParams);
-        next.delete("keyword");
-        next.delete("sellerQuery");
-        next.delete("minPrice");
-        next.delete("maxPrice");
-        next.delete("shippingSupported");
-        next.set("sellingStatus", "available");
-        setSearchParams(next);
-    };
+    useEffect(() => {
+        let active = true;
+        setSavedIds([]);
+        setSaveError('');
+        if (!isAuthenticated || !currentUserId || !posts.length) { setSavedLoading(false); return; }
+        setSavedLoading(true);
+        listSavedSellingPosts({postIds: posts.map(post => post.id).join(','), limit: 48})
+            .then(response => { if (active) setSavedIds(response.items.map(post => post.id)); })
+            .catch(() => { if (active) setSaveError('Saved-item status could not be loaded. Refresh to try again.'); })
+            .finally(() => { if (active) setSavedLoading(false); });
+        return () => { active = false; };
+    }, [posts, isAuthenticated, currentUserId]);
 
     const clearDiscoveryFilter = () => {
         const next = new URLSearchParams(searchParams);
@@ -150,18 +112,7 @@ export default function Marketplace() {
         setSearchParams(next);
     };
 
-    const activeFilterSummary = useMemo(() => {
-        const items: string[] = [];
-        if (formState.keyword.trim()) items.push(`keyword: ${formState.keyword.trim()}`);
-        if (formState.sellerQuery.trim()) items.push(`seller: ${formState.sellerQuery.trim()}`);
-        if (formState.minPrice.trim()) items.push(`min ${formState.minPrice.trim()}`);
-        if (formState.maxPrice.trim()) items.push(`max ${formState.maxPrice.trim()}`);
-        if (formState.shippingSupported) items.push("shipping only");
-        if (formState.sellingStatus) items.push(formState.sellingStatus);
-        if (tagKey) items.push(`#${tagKey}`);
-        if (carId) items.push(carLabel || "linked car");
-        return items;
-    }, [carId, carLabel, formState, tagKey]);
+    const keyword = (searchParams.get("keyword") || "").trim();
 
     const formatListingAge = (value?: string | null) => {
         if (!value) return "Recently posted";
@@ -184,85 +135,28 @@ export default function Marketplace() {
 
     return (
         <CContainer className="showroom-page marketplace-page listing-page-shell">
-            <div className="showroom-header">
-                <CButton theme="outline-primary" onClick={() => navigate("/showroom")}>
-                    Back to Showroom
-                </CButton>
+            <div className="marketplace-filters" aria-label="Marketplace filters">
+                <fieldset className="marketplace-filter-group">
+                    <legend>Shipping</legend>
+                    <div className="marketplace-filter-choices">
+                        <button type="button" aria-pressed={!shippingOnly} onClick={() => updateFilter("shippingSupported", "")}>All listings</button>
+                        <button type="button" aria-pressed={shippingOnly} onClick={() => updateFilter("shippingSupported", "true")}>Shipping available</button>
+                    </div>
+                </fieldset>
+                <fieldset className="marketplace-filter-group">
+                    <legend>Status</legend>
+                    <div className="marketplace-filter-choices">
+                        <button type="button" aria-pressed={!sellingStatus} onClick={() => updateFilter("sellingStatus", "")}>Available &amp; pending</button>
+                        <button type="button" aria-pressed={sellingStatus === "available"} onClick={() => updateFilter("sellingStatus", "available")}>Available</button>
+                        <button type="button" aria-pressed={sellingStatus === "pending"} onClick={() => updateFilter("sellingStatus", "pending")}>Pending / held</button>
+                    </div>
+                </fieldset>
             </div>
-
+            {searchParams.get("sellerId") && <span>Finds from this seller</span>}
+            {keyword && <div className="marketplace-search-summary">Results for “{keyword}”</div>}
             <CInfoBlock type="error" show={!!error}>
                 {error}
             </CInfoBlock>
-
-            <form className="marketplace-filter-panel" onSubmit={handleSubmit}>
-                <div className="showroom-form-grid">
-                    <CInput
-                        label="Search Listings"
-                        fieldKey="keyword"
-                        name="keyword"
-                        value={formState.keyword}
-                        onChange={handleFieldChange}
-                    />
-                    <CInput
-                        label="Seller"
-                        fieldKey="sellerQuery"
-                        name="sellerQuery"
-                        value={formState.sellerQuery}
-                        onChange={handleFieldChange}
-                    />
-                    <CInput
-                        label="Min Price"
-                        fieldKey="minPrice"
-                        name="minPrice"
-                        type="number"
-                        value={formState.minPrice}
-                        onChange={handleFieldChange}
-                    />
-                    <CInput
-                        label="Max Price"
-                        fieldKey="maxPrice"
-                        name="maxPrice"
-                        type="number"
-                        value={formState.maxPrice}
-                        onChange={handleFieldChange}
-                    />
-                    <label className="showroom-select-field">
-                        <span>Status</span>
-                        <select
-                            value={formState.sellingStatus}
-                            onChange={(event) => setFormState((current) => ({
-                                ...current,
-                                sellingStatus: event.target.value as MarketplaceFormState["sellingStatus"],
-                            }))}
-                        >
-                            <option value="available">Available</option>
-                            <option value="pending">Pending</option>
-                            <option value="sold">Sold</option>
-                        </select>
-                    </label>
-                    <label className="showroom-checkbox-field">
-                        <span>Shipping</span>
-                        <label className="marketplace-checkbox-row">
-                            <input
-                                type="checkbox"
-                                checked={formState.shippingSupported}
-                                onChange={(event) => setFormState((current) => ({
-                                    ...current,
-                                    shippingSupported: event.target.checked,
-                                }))}
-                            />
-                            Only show listings with shipping support
-                        </label>
-                    </label>
-                </div>
-
-                <div className="marketplace-filter-actions">
-                    <CButton type="submit">Apply Filters</CButton>
-                    <CButton type="button" theme="outline-primary" onClick={handleReset}>
-                        Reset
-                    </CButton>
-                </div>
-            </form>
 
             {(tagKey || carId) && (
                 <div className="showroom-discovery-banner">
@@ -276,20 +170,15 @@ export default function Marketplace() {
                 </div>
             )}
 
-            {!!activeFilterSummary.length && (
-                <div className="marketplace-summary-row">
-                    {activeFilterSummary.map((item) => (
-                        <span key={item}>{item}</span>
-                    ))}
-                </div>
-            )}
-
+            {saveError && <p role="alert">{saveError}</p>}
             {loading ? (
                 <div className="showroom-empty">Loading marketplace listings...</div>
             ) : posts.length ? (
                 <div className="showroom-feed-list listing-grid">
                     {posts.map((post) => (
-                        <Link key={post.id} to={`/showroom/${post.id}`} className="showroom-card marketplace-card listing-card">
+                        <article key={post.id} className="showroom-card marketplace-card listing-card">
+                            <div className="marketplace-photo">
+                            <Link to={`/marketplace/${post.id}`}>
                             <div className="showroom-card-image-frame marketplace-card-image-frame">
                                 <CImage
                                     src={post.images?.[0]?.imageUrl || defaultItemImage}
@@ -297,20 +186,25 @@ export default function Marketplace() {
                                     alt={post.title}
                                     objectFit="cover"
                                 />
-                                <span className="showroom-type-badge selling marketplace-image-badge">Selling</span>
                             </div>
-
+                            </Link>
+                            <QuickCartButton post={post} onError={setSaveError}/>
+                            {(post.selling_details?.quantity||1)>1&&<span className="marketplace-stock-count" title="Multiple units available">{post.selling_details?.availableQuantity??post.selling_details?.quantity} available</span>}
+                            </div>
+                            <Link to={`/marketplace/${post.id}`} className="marketplace-card-link">
                             <div className="marketplace-card-copy">
                                 <div className="marketplace-title-row">
-                                    {(post.selling_details?.shippingSupported ?? post.selling_details?.shipping_supported) && (
-                                        <span className="marketplace-shipping-badge">Ships</span>
-                                    )}
-                                    <h2>{post.title}</h2>
+                                    <h2>
+                                        {(post.selling_details?.shippingSupported ?? post.selling_details?.shipping_supported) && (
+                                            <span className="marketplace-shipping-badge">Ships</span>
+                                        )}
+                                        {post.title}
+                                    </h2>
                                 </div>
 
                                 <div className="marketplace-time-row">
                                     <span>{formatListingAge(post.published_at || post.created_at)}</span>
-                                    <span className="marketplace-status-pill">{post.selling_details?.sellingStatus || post.selling_details?.selling_status || "available"}</span>
+                                    <span className="marketplace-status-pill">{post.selling_details?.sellingStatus || post.selling_details?.selling_status || ""}</span>
                                 </div>
                             </div>
 
@@ -319,11 +213,12 @@ export default function Marketplace() {
                                     <span className="marketplace-price-currency">{post.selling_details?.currency || "USD"}</span>
                                     <span className="marketplace-price-value">{post.selling_details?.price}</span>
                                 </strong>
+                                {(post.selling_details?.shippingSupported ?? post.selling_details?.shipping_supported) && <small className="listing-shipping-extra">{(post.selling_details?.quantity||1)>1?"each + shipping":"+ shipping"}</small>}
                             </div>
 
                             <div className="marketplace-meta-grid">
                                 <span>{post.selling_details?.condition || "Condition not specified"}</span>
-                                <span>{post.selling_details?.location || "Location not specified"}</span>
+                                <span>{listingLocation(post.selling_details)}</span>
                                 <span>{(post.selling_details?.shippingSupported ?? post.selling_details?.shipping_supported) ? "Shipping supported" : "Local arrangement"}</span>
                             </div>
 
@@ -344,7 +239,9 @@ export default function Marketplace() {
                                     <strong>{post.author?.username || "Collector"}</strong>
                                 </div>
                             </div>
-                        </Link>
+                            </Link>
+                            <SaveItemButton key={`${currentUserId || 'guest'}:${post.id}`} postId={post.id} title={post.title} saved={savedIds.includes(post.id)} loading={savedLoading} onError={setSaveError}/>
+                        </article>
                     ))}
                 </div>
             ) : (

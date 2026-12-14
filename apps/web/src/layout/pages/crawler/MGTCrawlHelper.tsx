@@ -132,9 +132,10 @@ const MGTCrawlHelper = () => {
                     override,
                 }
                 try {
-                    runMinigtTask(crawlBody).catch(err => console.log(err));
+                    await runMinigtTask(crawlBody);
                 } catch (err: any) {
                     setError(String(err.message || err));
+                    break;
                 }
 
                 await pollLogs(jobId);

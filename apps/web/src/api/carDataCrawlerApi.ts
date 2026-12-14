@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { applyAuthInterceptors } from './applyAuthInterceptors';
 import { apiConfig } from './config';
 
 const api = axios.create({
@@ -7,6 +8,7 @@ const api = axios.create({
         'Content-Type': 'application/json',
     },
 });
+applyAuthInterceptors(api);
 
 export type CrawlerParams = {
     max_pages?: number;
@@ -43,4 +45,13 @@ export const runPopraceTask = async (crawlerInput: CrawlerParams) => {
 export const runHotWheelsTask = async (crawlerInput: CrawlerParams) => {
     const response = await api.post('/crawl_hotwheels', crawlerInput);
     return response.data;
+};
+
+
+export const getCrawlerJobResult = async (jobId: string) => {
+    const response = await api.get(`/admin/jobs/${encodeURIComponent(jobId)}`);
+    if (response.data.status === 'failed') {
+        throw new Error(response.data.error || 'Crawler job failed');
+    }
+    return response.data.result;
 };

@@ -20,7 +20,9 @@
     "noEmit": true,
     "jsx": "react-jsx"
   },
-  "include": [
-    "src"
-, "src/layout/pages/user/.env.interviewCode.ts"  ]
+  "include": ["src"],
+  "exclude": [
+    "src/layout/pages/user/interviewCode.js",
+    "src/layout/pages/user/.env.interviewCode.ts"
+  ]
 }

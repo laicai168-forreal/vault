@@ -116,7 +116,7 @@ const InnoCrawlHelper = () => {
                 override,
             }
             try {
-                runInnoTask(crawlBody).catch(err => console.log(err));
+                await runInnoTask(crawlBody);
             } catch (err: any) {
                 setError(String(err.message || err));
             }

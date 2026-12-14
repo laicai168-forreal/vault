@@ -1,7 +1,10 @@
 import "./Showroom.scss";
+import { FaHeart, FaRegHeart } from "react-icons/fa";
+import PurchasePanel from "../../../shopping/PurchasePanel";
+import { listingBrandNote, listingSearchTitle, listingStructuredData } from "../../../shopping/listingSeo";
 
 import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useLocation } from "react-router-dom";
 import { useSelector } from "react-redux";
 
 import {
@@ -30,9 +33,11 @@ import { getCarCfnUrlByS3Url } from "../../../utils/carsUtil";
 
 export default function ShowroomDetail() {
     const navigate = useNavigate();
+    const location=useLocation();
     const { postId } = useParams();
     const { currentUser } = useSelector((state: RootState) => state.user);
     const [post, setPost] = useState<ShowroomPost | null>(null);
+    useEffect(()=>{if(post?.post_type==='selling'&&location.pathname.startsWith('/showroom/'))navigate(`/marketplace/${post.id}${location.search}${location.hash}`,{replace:true});else if(post&&post.post_type!=='selling'&&location.pathname.startsWith('/marketplace/'))navigate(`/showroom/${post.id}${location.search}${location.hash}`,{replace:true});},[post,location.pathname,location.search,location.hash,navigate]);
     const [comments, setComments] = useState<ShowroomComment[]>([]);
     const [loading, setLoading] = useState(true);
     const [commentLoading, setCommentLoading] = useState(false);
@@ -44,6 +49,50 @@ export default function ShowroomDetail() {
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [selectedImageIndex, setSelectedImageIndex] = useState(0);
+
+    useEffect(() => {
+        if (!post || post.id !== postId) return;
+        const baseTitle = 'Garajoy | Buy & sell with 0% platform fee';
+        const canonicalUrl = `https://garajoy.com/${post.post_type === 'selling' ? 'marketplace' : 'showroom'}/${post.id}`;
+        document.title = `${listingSearchTitle(post.title)} | Garajoy · 0% platform fee`;
+        const previous: Array<{element: HTMLElement; content: string | null; created: boolean}> = [];
+        const setMeta = (attribute: string, key: string, content: string) => {
+            let element = document.head.querySelector<HTMLMetaElement>(`meta[${attribute}="${key}"]`);
+            const created = !element;
+            if (!element) { element = document.createElement('meta'); element.setAttribute(attribute, key); document.head.appendChild(element); }
+            previous.push({element, content: element.getAttribute('content'), created});
+            element.content = content;
+        };
+        const description = [listingSearchTitle(post.title), '0% Garajoy platform fee. Payment processing and delivery costs may apply', listingBrandNote(post.title), post.description].filter(Boolean).join('. ').slice(0, 300);
+        setMeta('name', 'description', description);
+        setMeta('property', 'og:title', document.title);
+        setMeta('property', 'og:description', description);
+        setMeta('property', 'og:url', canonicalUrl);
+        setMeta('property', 'og:image', post.images[0]?.imageUrl || 'https://garajoy.com/brand/garajoy-icon-512.png');
+        if (post.post_type === 'selling') {
+            let data = document.getElementById('garajoy-product-data');
+            if (!data) { data = document.createElement('script'); data.id = 'garajoy-product-data'; data.setAttribute('type', 'application/ld+json'); document.head.appendChild(data); }
+            data.textContent = JSON.stringify(listingStructuredData(post));
+        }
+        let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+        if (!canonical) { canonical = document.createElement('link'); canonical.rel = 'canonical'; document.head.appendChild(canonical); }
+        canonical.href = canonicalUrl;
+        // Generated product data is correct for the initial URL only; don't leave
+        // the previous listing's offer in the document after client navigation.
+        return () => {
+            document.title = baseTitle;
+            canonical?.remove();
+            document.getElementById('garajoy-product-data')?.remove();
+            previous.forEach(({element, content, created}) => {
+                if (created) element.remove();
+                else {
+                    const key = element.getAttribute('property') || element.getAttribute('name');
+                    const defaults: Record<string, string> = {'description': 'Buy and sell new and preowned finds with 0% Garajoy platform fee. Payment processing and delivery costs may apply.', 'og:description': 'Buy and sell new and preowned finds with 0% Garajoy platform fee. Payment processing and delivery costs may apply.', 'og:title': baseTitle, 'og:url': 'https://garajoy.com/', 'og:image': 'https://garajoy.com/brand/garajoy-icon-512.png'};
+                    element.setAttribute('content', defaults[key || ''] || content || '');
+                }
+            });
+        };
+    }, [post, postId]);
 
     useEffect(() => {
         if (!postId) return;
@@ -194,9 +243,7 @@ export default function ShowroomDetail() {
     return (
         <CContainer className="showroom-page showroom-detail-page">
             <div className="showroom-header">
-                <CButton theme="outline-primary" onClick={() => navigate("/showroom")}>
-                    Back to Showroom
-                </CButton>
+
             </div>
 
             <CInfoBlock type="error" show={!!error}>
@@ -207,15 +254,15 @@ export default function ShowroomDetail() {
             </CInfoBlock>
 
             {loading ? (
-                <div className="showroom-empty">Loading post...</div>
+                <article className="showroom-detail-skeleton" role="status" aria-label="Loading post"><span className="skeleton-author"/><div className="skeleton-columns"><div className="skeleton-image"/><div><div className="skeleton-line wide"/><div className="skeleton-line"/><div className="skeleton-line"/><div className="skeleton-actions"/></div></div><span className="sr-only">Loading post…</span></article>
             ) : post ? (
-                <article className="showroom-detail-card">
+                <article className={`showroom-detail-card${post.post_type === "selling" ? " shopping-detail" : ""}`}>
                     <div className="showroom-card-top">
                         <div className="showroom-card-author">
-                            <img
+                            <Link className="showroom-author-avatar" to={`/users/${post.author.id}`} aria-label={`View ${post.author.username || "seller"} profile`}><img
                                 src={post.author?.profile_image_url || defaultAvatar}
                                 alt={post.author?.username ? `${post.author.username} profile` : "Collector profile"}
-                            />
+                            /></Link>
                             <div>
                                 <Link to={`/users/${post.author.id}`}>{post.author?.username || "Collector"}</Link>
                                 <span>{new Date(post.published_at || post.created_at || "").toLocaleString()}</span>
@@ -226,8 +273,9 @@ export default function ShowroomDetail() {
                         </span>
                     </div>
 
+                    <div className="showroom-gallery-shell">
                     {!!post.images?.length && (
-                        <div className="showroom-gallery-shell">
+                        <>
                             <div className="showroom-gallery-hero">
                                 <CImage
                                     src={post.images[selectedImageIndex]?.imageUrl || post.images[0]?.imageUrl}
@@ -250,12 +298,27 @@ export default function ShowroomDetail() {
                                     ))}
                                 </div>
                             )}
-                        </div>
+                        </>
                     )}
 
+                    {post.post_type === "selling" && <div className="showroom-image-description"><h3>Description</h3><p>{post.description}</p></div>}
+                    </div>
+
+                    <div className="shopping-item-info">
                     <div className="showroom-detail-copy">
                         <h2>{post.title}</h2>
-                        <p>{post.description}</p>
+                        {post.post_type !== "selling" && <p>{post.description}</p>}
+                        {listingBrandNote(post.title) && <p className="listing-brand-note">{listingBrandNote(post.title)}</p>}
+                    </div>
+
+                    {post.post_type === "selling" && <PurchasePanel post={post} saveActions={<>
+                        <button type="button" className="shop-button secondary listing-save-button" aria-pressed={viewerHasLiked} disabled={liking} onClick={handleToggleLike}>
+                            {viewerHasLiked ? <FaHeart aria-hidden="true"/> : <FaRegHeart aria-hidden="true"/>}
+                            {liking ? 'Updating…' : viewerHasLiked ? 'Saved' : 'Save item'}
+                        </button>
+                        <Link to="/saved-items">View saved items</Link>
+                    </>} />}
+
                     </div>
 
                     <div className="showroom-engagement-bar">
@@ -264,19 +327,19 @@ export default function ShowroomDetail() {
                             <span>{post.comment_count || 0} comments</span>
                         </div>
                         <div className="showroom-engagement-actions">
-                            <CButton
+                            {post.post_type !== "selling" && <CButton
                                 theme={viewerHasLiked ? "mono" : "outline-primary"}
                                 size="small"
                                 onClick={handleToggleLike}
                                 loading={liking}
                             >
                                 {viewerHasLiked ? "Liked" : "Like"}
-                            </CButton>
+                            </CButton>}
                             {currentUser?.id === post.author.id && (
                                 <CButton
                                     theme="outline-primary"
                                     size="small"
-                                    onClick={() => navigate(`/showroom/${post.id}/edit`)}
+                                    onClick={() => navigate(`/${post.post_type==='selling'?'marketplace':'showroom'}/${post.id}/edit`)}
                                 >
                                     Edit
                                 </CButton>
@@ -325,49 +388,6 @@ export default function ShowroomDetail() {
                                 </Link>
                             ))}
                         </div>
-                    )}
-
-                    {post.post_type === "selling" && post.selling_details?.price !== undefined && (
-                        <>
-                            <div className="showroom-selling-panel">
-                                <strong>{post.selling_details.currency || "USD"} {post.selling_details.price}</strong>
-                                <span>{post.selling_details.condition || "Condition not specified"}</span>
-                                <span>{post.selling_details.location || "Location not specified"}</span>
-                                <span>{(post.selling_details.shippingSupported ?? post.selling_details.shipping_supported) ? "Shipping supported" : "Meetup or local arrangement"}</span>
-                                <span className={`showroom-selling-status ${post.selling_details?.sellingStatus || post.selling_details?.selling_status || "available"}`}>
-                                    {(post.selling_details?.sellingStatus || post.selling_details?.selling_status || "available").replace("_", " ")}
-                                </span>
-                            </div>
-                            <div className="showroom-selling-note-card">
-                                <p>
-                                    This selling post is chat-first for now. Use messaging to talk about availability, condition photos, payment, shipping, and tracking until later marketplace phases are ready.
-                                </p>
-                                {currentUser?.id === post.author.id && (
-                                    <div className="showroom-sale-confirmed-note">
-                                        Product-tied transaction chats now manage the buyer-side status flow. Open the relevant marketplace chat to move this listing between available, pending, and sold.
-                                    </div>
-                                )}
-                                <div className="showroom-inline-actions">
-                                    <CButton
-                                        theme="outline-primary"
-                                        onClick={() => navigate(
-                                            post.tags?.[0]
-                                                ? `/marketplace?tag=${encodeURIComponent(post.tags[0].replace(/^#/, ""))}`
-                                                : "/marketplace"
-                                        )}
-                                    >
-                                        Browse Marketplace
-                                    </CButton>
-                                    {currentUser?.id && currentUser.id !== post.author.id && (
-                                        <CButton
-                                            onClick={() => navigate(`/messages?userId=${post.author.id}&showroomPostId=${post.id}`)}
-                                        >
-                                            Message Seller
-                                        </CButton>
-                                    )}
-                                </div>
-                            </div>
-                        </>
                     )}
 
                     {!!post.cars?.length && (

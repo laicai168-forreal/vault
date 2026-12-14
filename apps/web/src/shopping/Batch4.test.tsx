@@ -1,0 +1,13 @@
+import {render,screen} from '@testing-library/react';
+import {MemoryRouter} from 'react-router-dom';
+import {QuoteEditor} from './OrderDetailPage';
+import ShippingNegotiation from './ShippingNegotiation';
+import {MarketplaceOrder} from '../api/commerceApi';
+import {unavailableReason} from './listings';
+import {ShowroomPost} from '../types/Showroom';
+jest.mock('../api/commerceApi',()=>({commerceError:(e:Error)=>e.message}));
+const order={id:'order',viewerRole:'selling',status:'quote_requested',quoteRevision:0,deliveryMethod:'shipping',shippingCents:null,quoteNote:'',items:[{postId:'one',canQuote:false,availability:'unavailable'}]} as MarketplaceOrder;
+test('seller must remove unavailable items before proposing a quote',()=>{render(<MemoryRouter><QuoteEditor order={order} onSaved={jest.fn()}/></MemoryRouter>);expect(screen.getByRole('button',{name:'Propose shipping quote'})).toBeDisabled();expect(screen.getByRole('alert')).toHaveTextContent('Please remove those items to submit the quote');});
+test('empty bundles cannot propose even free shipping',()=>{render(<MemoryRouter><QuoteEditor order={{...order,deliveryMethod:'pickup',items:[]}} onSaved={jest.fn()}/></MemoryRouter>);expect(screen.getByRole('button',{name:'Propose shipping quote'})).toBeDisabled();});
+test('seller hold duration defaults to 24 hours',()=>{render(<MemoryRouter><ShippingNegotiation order={order} locked={false} onUpdated={jest.fn()}/></MemoryRouter>);expect(screen.getByLabelText('Hold this bundle for')).toHaveValue('24');});
+test('pending explains another buyer hold while sold stays distinct',()=>{const post={id:'one',status:'published',visibility:'public',post_type:'selling',author:{id:'seller'},selling_details:{selling_status:'pending',price:1,currency:'CAD'}} as ShowroomPost;expect(unavailableReason(post,'buyer')).toMatch(/held for another buyer/);expect(unavailableReason({...post,selling_details:{...post.selling_details!,selling_status:'sold'}},'buyer')).toBe('Sold');});

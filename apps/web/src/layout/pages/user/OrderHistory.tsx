@@ -1,3 +1,4 @@
+import {conversationPath} from '../../../shopping/conversationPath';
 import "./OrderHistory.scss";
 
 import { useEffect, useState } from "react";
@@ -158,7 +159,7 @@ const OrderHistory = () => {
                                             <CButton
                                                 theme="outline-primary"
                                                 size="small"
-                                                onClick={() => navigate(`/messages?userId=${item.partnerUserId}&conversationId=${item.conversationId}&showroomPostId=${item.showroomContext.postId}`)}
+                                                onClick={() => navigate(conversationPath(item))}
                                             >
                                                 Open Chat
                                             </CButton>

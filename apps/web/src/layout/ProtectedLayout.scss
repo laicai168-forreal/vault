@@ -1,3 +1,11 @@
+.prelaunch-notice {
+	padding: .65rem 1rem;
+	background: #fff2c6;
+	color: #352800;
+	text-align: center;
+	font-weight: 600;
+}
+
 .layout-wrapper {
 	display: flex;
 	flex-direction: column;
@@ -44,4 +52,14 @@
 	a:hover {
 		text-decoration: underline;
 	}
+}
+
+/* The floating rail shares the page canvas, including its reserved gutter. */
+.content-container > .ccontainer {
+    background-color: transparent;
+}
+
+.content-container > .marketplace-page {
+    padding-top: 24px;
+    padding-bottom: 32px;
 }

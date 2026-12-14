@@ -1,0 +1,22 @@
+import {fireEvent, render, screen, waitFor} from '@testing-library/react';
+import {MemoryRouter} from 'react-router-dom';
+import ShowroomFeed from './ShowroomFeed';
+import {listShowroomFeed,listShowroomPosts,listTrendingShowroomTags} from '../../../api/showroomApi';
+let mockAuthenticated=false;
+jest.mock('react-redux',()=>({useSelector:(selector:any)=>selector({auth:{isAuthenticated:mockAuthenticated}})}));
+jest.mock('../../../api/showroomApi',()=>({listShowroomFeed:jest.fn(),listShowroomPosts:jest.fn(),listTrendingShowroomTags:jest.fn()}));
+jest.mock('../../../hooks/useAuthAction',()=>({useAuthAction:(action:any)=>action}));
+jest.mock('../../../utils/carsUtil',()=>({getCarCfnUrlByS3Url:(url:string)=>url}));
+beforeEach(()=>{jest.clearAllMocks();(listShowroomFeed as jest.Mock).mockResolvedValue({items:[]});(listShowroomPosts as jest.Mock).mockResolvedValue({items:[]});(listTrendingShowroomTags as jest.Mock).mockResolvedValue({items:[]});});
+test.each([false,true])('Showroom keeps display-only posts across feed modes (signed in: %s)',async authenticated=>{
+ mockAuthenticated=authenticated;
+ render(<MemoryRouter initialEntries={['/showroom?tag=collection']}><ShowroomFeed/></MemoryRouter>);
+ const request=(authenticated?listShowroomFeed:listShowroomPosts) as jest.Mock;
+ await waitFor(()=>expect(request).toHaveBeenCalledTimes(1));
+ expect(request.mock.calls[0][authenticated?1:0]).toEqual(expect.objectContaining({postType:'display_only',tagKey:'collection'}));
+ fireEvent.click(screen.getByRole('button',{name:'Popular'}));
+ await waitFor(()=>expect(request).toHaveBeenCalledTimes(2));
+ expect(request.mock.calls[1][authenticated?1:0]).toEqual(expect.objectContaining({postType:'display_only'}));
+ expect(screen.queryByRole('button',{name:'All Posts'})).not.toBeInTheDocument();
+ expect(screen.queryByRole('button',{name:'Selling'})).not.toBeInTheDocument();
+});

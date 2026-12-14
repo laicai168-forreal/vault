@@ -1,3 +1,4 @@
+import {sessionId, trackEvent} from "../observability/events";
 import { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from "axios";
 import { getBearerAuthHeaders } from "./authHeaders";
 
@@ -29,6 +30,7 @@ const refreshIdToken = async (): Promise<string | undefined> => {
 
 export const applyAuthInterceptors = (api: AxiosInstance) => {
     api.interceptors.request.use((config) => {
+        config.headers["X-Garajoy-Session"] = sessionId();
         const authHeaders = getBearerAuthHeaders();
 
         if (authHeaders.Authorization) {
@@ -42,6 +44,7 @@ export const applyAuthInterceptors = (api: AxiosInstance) => {
     api.interceptors.response.use(
         (response) => response,
         async (error: AxiosError) => {
+            if (!error.response) trackEvent("error", "API request failed without a response", error.stack || "");
             const status = error.response?.status;
             const originalRequest = error.config as RetryableRequestConfig | undefined;
 

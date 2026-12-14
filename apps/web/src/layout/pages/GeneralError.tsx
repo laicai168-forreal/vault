@@ -1,7 +1,8 @@
 import "./GeneralError.scss";
 
 import { isRouteErrorResponse, useNavigate, useRouteError } from "react-router-dom";
-import { useMemo } from "react";
+import {trackEvent} from "../../observability/events";
+import { useEffect, useMemo } from "react";
 
 import CButton from "../../components/common/CButton";
 import CContainer from "../../components/common/CContainer";
@@ -9,6 +10,9 @@ import CContainer from "../../components/common/CContainer";
 const GeneralError = () => {
     const error = useRouteError();
     const navigate = useNavigate();
+    useEffect(()=>{
+        if(error instanceof Error)trackEvent('error',error.message,error.stack || '');
+    },[error]);
 
     const errorState = useMemo(() => {
         if (isRouteErrorResponse(error)) {

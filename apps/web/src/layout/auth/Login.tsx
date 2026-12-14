@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useReducer } from 'react';
 import { useSelector } from 'react-redux';
-import { createSearchParams, useNavigate, useSearchParams } from 'react-router';
+import { createSearchParams, useLocation, useNavigate, useSearchParams } from 'react-router';
 import CButton from '../../components/common/CButton';
 import CInfoBlock from '../../components/common/CInfoBlock';
 import CInput from '../../components/common/CInput';
@@ -18,7 +18,7 @@ interface formData {
 	phone?: string;
 }
 
-export default function Login() {
+export default function Login({embedded=false,onAuthenticated}:{embedded?:boolean;onAuthenticated?:()=>void}) {
 	const title = 'Welcome back! Please sign in to your account'
 
 	const [signInData, updateSignInData] = useReducer((prev, next) => {
@@ -27,6 +27,10 @@ export default function Login() {
 
 	const dispatch = useAppDispatch();
 	const navigate = useNavigate();
+	const location = useLocation();
+	const requestedPath = location.state?.returnTo;
+	const returnTo = typeof requestedPath === 'string' && /^\/(?![\/\\])/.test(requestedPath)
+		? requestedPath : '/marketplace';
 	const [searchParams] = useSearchParams();
 	const { error, needConfirmation, loading } = useSelector((state: RootState) => state.auth);
 	const { error: profileError } = useSelector((state: RootState) => state.user);
@@ -50,13 +54,14 @@ export default function Login() {
 			.unwrap()
 			.then(async (authData) => {
 				await dispatch(bootstrapCurrentUser(authData.idToken)).unwrap();
-				navigate('/cars');
+				if (embedded) onAuthenticated?.();
+				else navigate(returnTo, { replace: true });
 			})
 			.catch((error) => {
 				console.log(error)
 
 			});
-	}, [dispatch, navigate, signInData]);
+	}, [dispatch, navigate, signInData, returnTo, embedded, onAuthenticated]);
 
 	const handleConfirmEmail = () => {
 		if (signInData.userId) {
@@ -112,8 +117,8 @@ export default function Login() {
 				/>
 				<div className='auth-action-row'>
 					<CButton type='submit' loading={loading} size='medium' className='auth-form-button'>Sign In</CButton>
-					<CLink href='/register' className='auth-secondary-link'>Create an account</CLink>
-					<CLink href='/forget_password' className='auth-secondary-link'>Forget Password</CLink>
+					<CLink href='/register' target={embedded?'_blank':undefined} rel={embedded?'noopener noreferrer':undefined} className='auth-secondary-link'>Register now</CLink>
+					<CLink href='/forget_password' target={embedded?'_blank':undefined} rel={embedded?'noopener noreferrer':undefined} className='auth-secondary-link'>Forgot password?</CLink>
 				</div>
 			</form>
 		</div>

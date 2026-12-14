@@ -157,9 +157,10 @@ const PopraceCrawlHelper = () => {
                     override,
                 }
                 try {
-                    runPopraceTask(crawlBody).catch(err => console.log(err));
+                    await runPopraceTask(crawlBody);
                 } catch (err: any) {
                     setError(String(err.message || err));
+                    break;
                 }
 
                 await pollLogs(jobId);

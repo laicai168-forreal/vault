@@ -1,13 +1,19 @@
 :root {
-    --color-primary: #1f1f1f;
-    --color-primary-hover: #343434;
-    --color-primary-soft: #8e8e8e;
-    --color-accent: #ffe60f;
+    --button-radius: 999px;
+    --control-radius: 10px;
+    --control-padding: 10px 12px;
+    --color-primary: #5b3d2b;
+    --color-primary-hover: #40291d;
+    --color-primary-soft: #d8c7b1;
+    --color-accent: #f7b844;
+    --color-surface: #fff;
+    --color-background: #fbf7f0;
+    --color-border: #e8e2d8;
 
     --color-font-main: #252525;
     --color-iron: #1f1f1f;
     --color-steel: #9e9e9e;
-    --color-alloy: #f4f1dc;
+    --color-alloy: #fcf5e9;
     --color-danger: #f34141;
     --color-success: #2d6c3f;
     --shadow-surface: 0 0 18px -10px rgba(0, 0, 0, 0.18), 0 0 6px -3px rgba(0, 0, 0, 0.06);
@@ -15,8 +21,14 @@
 
     --btn-light: #2a2a2a;
     --btn-light-hover: #3a3a3a;
-    --btn-secondary: #d6cf98;
-    --btn-secondary-hover: #e6dd9d;
+    --btn-secondary: #eadac3;
+    --btn-secondary-hover: #dfc8a9;
 
-    --gold: #ffe60f;
+    --gold: var(--color-accent);
 }
+
+input[type="checkbox"],input[type="radio"]{accent-color:var(--color-primary);}
+body{background-color:var(--color-background);color:var(--color-font-main);}
+
+/* Shared select chevron: keep the native menu, with predictable arrow inset. */
+select{appearance:none;padding-right:42px!important;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 24 24' fill='none' stroke='%235b3d2b' stroke-width='2'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E")!important;background-repeat:no-repeat!important;background-position:right 14px center!important;}
